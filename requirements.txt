@@ -1,0 +1,12 @@
+ultralytics
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+opencv-python
+pillow
+pyyaml
+tqdm
+jupyter
+tensorboard
