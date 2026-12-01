@@ -12,8 +12,58 @@
     "annotation_errors": [],
     "image_errors": [],
     "exact_duplicate_groups": [],
-    "perceptual_duplicate_groups": [],
-    "split_source": "deterministic SHA-256 ordering; no source-group metadata was present"
+    "perceptual_duplicate_groups": [
+      [
+        "damsegment/Damage Detection/Images/E (197).jpg",
+        "damsegment/Damage Detection/Images/M (125).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/E (28).jpg",
+        "damsegment/Damage Detection/Images/M (31).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/E (292).jpg",
+        "damsegment/Damage Detection/Images/E (499).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/E (482).jpg",
+        "damsegment/Damage Detection/Images/M (69).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/E (59).jpg",
+        "damsegment/Damage Detection/Images/M (32).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/E (74).jpg",
+        "damsegment/Damage Detection/Images/M (121).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/H (120).jpg",
+        "damsegment/Damage Detection/Images/M (313).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/H (221).jpg",
+        "damsegment/Damage Detection/Images/H (266).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/H (298).jpg",
+        "damsegment/Damage Detection/Images/M (489).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/H (338).jpg",
+        "damsegment/Damage Detection/Images/H (436).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/H (342).jpg",
+        "damsegment/Damage Detection/Images/H (45).jpg"
+      ],
+      [
+        "damsegment/Damage Detection/Images/M (201).jpg",
+        "damsegment/Damage Detection/Images/M (455).jpg"
+      ]
+    ],
+    "perceptual_group_count": 1488,
+    "split_source": "dHash groups (Hamming distance <= 4), assigned atomically with deterministic SHA-256 ordering"
   },
   "waste": {
     "split_counts": {
@@ -28,7 +78,421 @@
     "annotation_errors": [],
     "image_errors": [],
     "exact_duplicate_groups": [],
-    "perceptual_duplicate_groups": [],
+    "perceptual_duplicate_groups": [
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0003.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0068.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0069.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0073.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0081.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0083.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0095.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0097.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0103.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0107.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0108.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0110.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0111.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0113.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0115.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0117.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0121.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0125.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0131.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0137.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0141.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0145.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0160.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0161.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0168.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0170.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0173.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0179.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0180.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0204.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0037.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0038.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0045.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0060.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0062.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0065.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0070.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0084.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0093.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0106.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0109.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0114.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0116.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0119.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0127.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0130.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0132.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0133.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0142.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0144.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0147.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0151.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0152.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0158.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0159.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0169.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0171.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0172.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0190.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0001.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0039.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0044.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0056.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0061.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0066.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0067.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0091.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0092.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0096.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0101.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0104.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0105.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0120.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0122.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0124.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0128.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0129.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0134.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0135.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0136.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0138.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0148.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0153.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0155.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0157.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0162.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0165.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0166.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0176.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0181.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0182.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0188.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0202.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0010.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0011.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0118.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0057.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0208.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0207.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0215.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0216.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0219.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0220.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0223.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0222.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0225.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0224.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0229.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0230.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0231.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0232.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0245.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0246.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0247.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0255.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0254.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0256.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0257.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0269.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0270.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0272.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0271.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0273.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0274.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0282.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0281.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/FOTO_0306.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0305.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00003.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00006.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00007.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00008.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00009.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00010.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00011.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00012.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00013.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00014.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00015.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00016.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6182_frame_00017.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00000.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00001.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00008.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00009.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00010.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00011.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00012.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00021.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00022.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00023.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00024.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6190_frame_00025.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00003.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00006.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00007.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00008.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6299_frame_00009.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6314_frame_00000.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6314_frame_00001.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6314_frame_00002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/test/images/IMG_6314_frame_00004.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0234.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0233.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0260.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0261.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0267.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0268.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/train/images/FOTO_0277.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0276.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0278.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0226.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/FOTO_0227.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00000.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00001.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00006.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00007.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00008.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00009.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00010.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00011.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00003.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00012.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00013.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00016.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00017.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00018.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00019.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00020.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00021.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00022.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00023.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00025.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6180_frame_00026.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00006.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00007.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00008.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00009.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00010.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00011.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00012.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00013.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00014.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6184_frame_00015.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00000.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00001.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00003.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00006.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00007.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00008.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00009.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00012.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00013.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00014.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00015.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00016.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00017.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00018.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00019.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00020.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00021.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00022.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00023.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00024.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00026.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00027.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00028.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00029.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00030.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00031.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00032.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00033.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00034.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00035.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00036.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00037.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00038.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00039.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00040.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00041.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00042.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00043.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00044.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00045.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00046.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00047.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00048.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00049.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00050.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00051.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00052.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00053.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00054.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00055.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00056.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00057.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00058.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00059.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00060.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00061.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6189_frame_00062.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00000.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00001.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00003.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00006.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00017.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00018.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00022.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00023.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00024.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00025.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00026.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00027.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00028.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00029.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00030.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00031.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6318_frame_00032.jpg"
+      ],
+      [
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00000.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00001.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00002.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00003.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00004.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00005.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00006.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00007.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00008.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00009.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00010.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00011.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00012.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00013.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00014.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00015.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00016.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00017.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00018.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00019.jpg",
+        "bajarmasin/Floating Waste and River Vegetation Dataset/val/images/IMG_6320_frame_00020.jpg"
+      ]
+    ],
     "split_source": "provided by source archive; group provenance unavailable locally"
   }
 }

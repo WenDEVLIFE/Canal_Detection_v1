@@ -101,13 +101,35 @@ def duplicate_groups(records: list[dict]) -> tuple[list[list[str]], list[list[st
         if "error" not in record:
             exact[record["sha256"]].append(record["source_path"])
     exact_groups = [paths for paths in exact.values() if len(paths) > 1]
-    # Exact hashes are authoritative. A full pairwise perceptual comparison is
-    # intentionally deferred because it is expensive and can over-group similar
-    # but distinct scenes. The dHash is retained in each manifest for later review.
+    valid = [record for record in records if "error" not in record]
+    parent = list(range(len(valid)))
+
+    def find(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        left_root, right_root = find(left), find(right)
+        if left_root != right_root:
+            parent[right_root] = left_root
+
+    # dHash distance <= 4 is used only to form conservative review groups;
+    # groups are split atomically so similar patches cannot cross partitions.
+    for left_index, left in enumerate(valid):
+        left_hash = int(left["dhash"], 16)
+        for right_index in range(left_index + 1, len(valid)):
+            if hamming(left_hash, int(valid[right_index]["dhash"], 16)) <= 4:
+                union(left_index, right_index)
+    grouped: dict[int, list[str]] = defaultdict(list)
+    for index, record in enumerate(valid):
+        grouped[find(index)].append(record["source_path"])
+    perceptual = [paths for paths in grouped.values() if len(paths) > 1]
     return exact_groups, perceptual
 
 
-def materialize(dataset: str, records: list[dict], split_by_source: dict[str, str], label_for: dict[str, Path], class_ids: set[int]) -> dict:
+def materialize(dataset: str, records: list[dict], split_by_source: dict[str, str], label_for: dict[str, Path], class_ids: set[int], group_by_source: dict[str, str] | None = None) -> dict:
     output_root = PROCESSED / dataset
     split_counts = Counter()
     class_counts: Counter = Counter()
@@ -127,12 +149,14 @@ def materialize(dataset: str, records: list[dict], split_by_source: dict[str, st
         shutil.copy2(label_for[source], label_out)
         split_counts[split] += 1
         record["split"] = split
+        if group_by_source:
+            record["group_id"] = group_by_source[source]
     return {"split_counts": dict(split_counts), "class_counts": dict(class_counts), "annotation_errors": annotation_errors}
 
 
 def write_manifest(name: str, records: list[dict]) -> None:
     path = REPORTS / f"{name}_manifest.csv"
-    fields = ["source_path", "file_name", "sha256", "dhash", "width", "height", "format", "split"]
+    fields = ["source_path", "file_name", "sha256", "dhash", "width", "height", "format", "group_id", "split"]
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
@@ -187,8 +211,30 @@ def audit_damsegment() -> dict:
         fraction = (index + 0.5) / total
         split_by_source[record["source_path"]] = "train" if fraction < 0.70 else "val" if fraction < 0.85 else "test"
     exact, perceptual = duplicate_groups(records)
-    result = materialize("damage", records, split_by_source, label_for, {0, 1})
-    result.update({"image_errors": errors, "exact_duplicate_groups": exact, "perceptual_duplicate_groups": perceptual, "split_source": "deterministic SHA-256 ordering; no source-group metadata was present"})
+    group_by_source: dict[str, str] = {}
+    for index, group in enumerate(sorted(perceptual, key=lambda paths: min(paths)), start=1):
+        for source in group:
+            group_by_source[source] = f"phash-{index:04d}"
+    for record in valid:
+        group_by_source.setdefault(record["source_path"], f"singleton-{record['sha256'][:12]}")
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for record in valid:
+        groups[group_by_source[record["source_path"]]].append(record)
+    ordered_groups = sorted(groups.items(), key=lambda item: min(record["sha256"] for record in item[1]))
+    targets = {"train": round(len(valid) * 0.70), "val": round(len(valid) * 0.15)}
+    split_sizes = Counter()
+    for group_id, group_records in ordered_groups:
+        if split_sizes["train"] + len(group_records) <= targets["train"]:
+            split = "train"
+        elif split_sizes["val"] + len(group_records) <= targets["val"]:
+            split = "val"
+        else:
+            split = "test"
+        split_sizes[split] += len(group_records)
+        for record in group_records:
+            split_by_source[record["source_path"]] = split
+    result = materialize("damage", records, split_by_source, label_for, {0, 1}, group_by_source)
+    result.update({"image_errors": errors, "exact_duplicate_groups": exact, "perceptual_duplicate_groups": perceptual, "perceptual_group_count": len(groups), "split_source": "dHash groups (Hamming distance <= 4), assigned atomically with deterministic SHA-256 ordering"})
     write_manifest("damage", records)
     return result
 

@@ -6,7 +6,7 @@ Audit date: 2026-12-01
 
 | Dataset | Images | Annotation pairs | Corrupt images | Exact duplicate groups | Split source |
 |---|---:|---:|---:|---:|---|
-| DamSegment detection | 1,500 | 1,500 | 0 | 0 | Deterministic SHA-256 ordering (70/15/15) |
+| DamSegment detection | 1,500 | 1,500 | 0 | 0 | dHash group split (70/15/15 target) |
 | Banjarmasin waste | 570 | 570 | 0 | 0 | Archive-provided train/val/test split |
 
 All image/label pairs were present. YOLO annotations passed field-count, numeric, class-ID, normalized-coordinate, and positive box-size validation. DamSegment Pascal-VOC JSON and YOLO labels were also cross-checked: **0 mismatched files**.
@@ -30,13 +30,14 @@ The local `data.yaml` verifies `0: floating_waste` and `1: river_vegetation`.
 
 - All 2,070 JPEG files opened and verified successfully.
 - No exact SHA-256 duplicate groups were found within either raw dataset.
-- Perceptual hashes are recorded in the manifests, but near-duplicate grouping was not used as an automatic exclusion rule; visually similar frames still require source-group metadata or manual review.
+- DamSegment perceptual grouping found 12 multi-image groups using dHash Hamming distance <= 4. These groups are assigned atomically, so a detected near-duplicate group cannot cross train/validation/test splits. The resulting image counts are 1,054 train / 231 validation / 228 test because groups cannot be split.
+- Perceptual grouping is a proxy, not recovered source provenance; visually similar but distant patches may still be missed.
 
 ## Leakage controls and limitations
 
 - Banjarmasin keeps the publisher-provided split. The publisher states that frames from one video source remain in one subset, but the local archive does not expose the 24 source-group IDs, so that claim cannot be independently rechecked from local files.
-- DamSegment had no split metadata or source-group field. The generated split uses deterministic SHA-256 ordering and exact-duplicate checking. This prevents exact duplicate files from crossing subsets, but it **does not prove source-scene or near-duplicate separation**.
-- Do not report the DamSegment split as fully group-aware until source provenance or a reviewed similarity clustering is available.
+- DamSegment had no split metadata or source-group field. The generated split uses dHash groups (Hamming distance <= 4), with each group assigned atomically using deterministic SHA-256 ordering. This reduces near-duplicate leakage risk but **does not prove source-scene separation**.
+- Do not report the DamSegment split as fully source-group-aware; label it as a conservative perceptual-group split until author metadata is available.
 
 ## Generated artifacts
 
