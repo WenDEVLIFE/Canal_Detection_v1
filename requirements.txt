@@ -1,12 +1,17 @@
+# Install CUDA-compatible torch and torchvision separately first.
 ultralytics
-numpy
-pandas
-matplotlib
-seaborn
-scikit-learn
 opencv-python
 pillow
+numpy
+pandas
+scipy
 pyyaml
-tqdm
+scikit-learn
+matplotlib
+seaborn
 jupyter
+ipykernel
 tensorboard
+tqdm
+psutil
+pytest
