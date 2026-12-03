@@ -6,6 +6,8 @@ from datetime import datetime
 from enum import Enum
 from collections import Counter
 
+from src.assessment.severity import classify_severity
+
 
 # ============================================================
 # PROJECT CONFIGURATION
@@ -681,26 +683,64 @@ class ConditionAssessment:
         mode,
         detections,
         visibility_adequate=True,
+        coverage=None,
     ):
-        """Execute the assessment for the selected scanning mode."""
+        """Execute the assessment for the selected scanning mode.
+
+        ``coverage`` is optional and additive only.  When it is a dict with a
+        ``total_coverage_ratio`` the result gains a ``"severity"`` label and a
+        ``"severity_detail"`` dict; otherwise both keys are present but
+        ``None``.  Malformed coverage input is treated as absent and never
+        raises.  ``status``, ``recommendation``, ``recommended_actions`` and
+        ``total_detections`` are unaffected.
+        """
 
         if mode == "damage":
 
-            return self.assess_damage(
+            result = self.assess_damage(
                 detections,
                 visibility_adequate,
             )
 
-        if mode == "waste":
+        elif mode == "waste":
 
-            return self.assess_waste(
+            result = self.assess_waste(
                 detections,
                 visibility_adequate,
             )
 
-        raise ValueError(
-            f"Unsupported assessment mode: {mode}"
+        else:
+
+            raise ValueError(
+                f"Unsupported assessment mode: {mode}"
+            )
+
+        severity_detail = None
+
+        if (
+            isinstance(coverage, dict)
+            and "total_coverage_ratio" in coverage
+        ):
+
+            try:
+
+                severity_detail = classify_severity(
+                    coverage["total_coverage_ratio"]
+                )
+
+            except (TypeError, ValueError):
+
+                severity_detail = None
+
+        result["severity"] = (
+            severity_detail["severity"]
+            if severity_detail is not None
+            else None
         )
+
+        result["severity_detail"] = severity_detail
+
+        return result
 
 
     # ========================================================

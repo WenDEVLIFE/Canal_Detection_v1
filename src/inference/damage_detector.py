@@ -13,6 +13,8 @@ import numpy as np
 import torch
 from ultralytics import YOLO
 
+from src.assessment.coverage import calculate_damage_coverage
+
 
 # ============================================================
 # PROJECT CONFIGURATION
@@ -493,6 +495,12 @@ class DamageDetector:
 
         image_height, image_width = result.orig_shape
 
+        damage_coverage = calculate_damage_coverage(
+            detections,
+            image_width,
+            image_height,
+        )
+
         annotated_frame = (
             result.plot()
             if annotate
@@ -534,6 +542,8 @@ class DamageDetector:
             "detections": detections,
 
             "assessment": assessment,
+
+            "damage_coverage": damage_coverage,
 
             "performance": {
                 "prediction_latency_ms": (
