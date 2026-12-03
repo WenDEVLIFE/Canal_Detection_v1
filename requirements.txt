@@ -17,3 +17,8 @@ psutil
 pytest
 onnx
 onnxruntime
+pytest
+pytest-cov
+numpy
+opencv-python
+pyyaml
