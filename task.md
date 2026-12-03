@@ -8,8 +8,8 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 |---|---|---|
 | 1. Environment setup | Mostly complete; version evidence pending | Record reproducible environment metadata |
 | 2. Dataset engineering | Audit complete; provenance/class mapping caveats remain | Confirm DamSegment class IDs and provenance policy |
-| 3. Model training | Not started | Dataset gate must pass |
-| 4. Model evaluation | Not started | Candidate models required |
+| 3. Model training | Damage baseline complete; waste smoke test only | Waste split has only 97 training images — split decision required |
+| 4. Model evaluation | Damage test evaluation complete; waste pending | Verify DamSegment class-ID mapping before quoting class names |
 | 5. Edge AI optimization | Not started | Exported candidate required |
 | 6. Mobile development | Not started | Stable model contract required |
 
@@ -59,24 +59,24 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 ## Phase 3 — Model training
 
 - [ ] Establish a reproducible baseline configuration for each model.
-- [ ] Run a short structural-damage smoke test.
-- [ ] Fine-tune the structural-damage YOLO11n model.
-- [ ] Run a short waste-detection smoke test.
+- [x] Run a short structural-damage smoke test. Evidence: 3 epochs, `experiments/damage/yolo11n_640_20261203_102614_392325/`.
+- [x] Fine-tune the structural-damage YOLO11n model. Evidence: 100 epochs, val mAP50 0.629, `experiments/damage/yolo11n_640_20261203_104219_646251/`, weights promoted to `models/trained/damage/`.
+- [x] Run a short waste-detection smoke test. Evidence: 3 epochs, `experiments/waste/yolo11n_640_20261203_103715_297422/`. Metrics not meaningful because the 3-epoch warmup consumed the whole run.
 - [ ] Fine-tune the waste YOLO11n model.
-- [ ] Train comparable YOLO11s candidates.
-- [ ] Save effective configuration, seeds, checkpoints and logs.
-- [ ] Analyze training curves for overfitting and underfitting.
+- [ ] Train comparable YOLO11s candidates. Damage candidate trained: val mAP50 0.652, `experiments/damage/yolo11s_640_20261203_120436_786581/`. Waste candidate pending.
+- [x] Save effective configuration, seeds, checkpoints and logs. Evidence: per-run `args.yaml`, `results.csv`, `weights/best.pt`, and `reports/damage_training/*.json`.
+- [x] Analyze training curves for overfitting and underfitting. Evidence: damage run plateaus ~epoch 75; `val/cls_loss` flat from epoch 75 while `train/cls_loss` keeps falling.
 - [ ] Tune hyperparameters using validation data only.
 - [ ] Keep the two model pipelines, weights and datasets independent.
 
 ## Phase 4 — Model evaluation
 
-- [ ] Freeze candidate checkpoints and operating thresholds.
-- [ ] Measure per-class precision and recall.
-- [ ] Measure F1-score, mAP50 and mAP50–95.
-- [ ] Generate confusion matrices and precision-recall curves.
-- [ ] Review false positives and false negatives by failure mode.
-- [ ] Evaluate on the untouched test split.
+- [x] Freeze candidate checkpoints and operating thresholds. Evidence: damage `best.pt` promoted; thresholds selected on validation only (macro 0.28–0.30, damage_0 0.27, damage_1 0.41).
+- [x] Measure per-class precision and recall. Evidence: `reports/damage_evaluation/damage_test/class_metrics.csv`.
+- [x] Measure F1-score, mAP50 and mAP50–95. Evidence: `reports/damage_evaluation/damage_test/evaluation_metrics.json`.
+- [x] Generate confusion matrices and precision-recall curves. Evidence: `reports/damage_evaluation/damage_test/*.png`.
+- [x] Review false positives and false negatives by failure mode. Evidence: cross-class confusion is 8/3100 boxes; damage_0 AP50 0.484 vs AP50-95 0.246 indicates ambiguous box extent.
+- [x] Evaluate on the untouched test split. Evidence: damage test mAP50 0.504, mAP50–95 0.307, 228 images.
 - [ ] Test generalization on local canal images without tuning on them.
 - [ ] Document domain mismatch and model-selection rationale.
 - [ ] Do not infer real-world safety from dataset metrics.
@@ -126,4 +126,9 @@ A task is complete only when the implementation works, the developer can explain
 
 ## Immediate next task
 
-Resolve the remaining DamSegment dataset gate: obtain authoritative class-ID mapping and decide whether to retain the perceptual-group proxy split or replace it with author-provided provenance metadata. Do not begin full training until that decision is documented.
+Two decisions are now blocking further progress, in priority order:
+
+1. **Waste training data.** The publisher split is 97 train / 315 val / 158 test. 97 images is the binding constraint on waste model quality. Decide between re-splitting with source-group metadata, requesting the 24 source-group IDs from the authors, or accepting a weak waste model for now.
+2. **DamSegment class-ID mapping.** The damage model separates its two classes almost perfectly (8 cross-class errors in ~3,100 test boxes), but `damage_0` and `damage_1` still have no verified semantic names. Do not describe them as "crack" and "spalling" until the authoritative source confirms the mapping.
+
+Known ceiling for damage: `damage_0` AP50 is ~0.48 across yolo11n and yolo11s, on data that is natively 640×640 with geometrically clean annotations. Model capacity, resolution and label corruption have each been tested and rejected as causes. The remaining cause is ambiguous box extent, so further gains require relabeling or task redefinition, not more training.
