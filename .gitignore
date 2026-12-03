@@ -1,1 +1,14 @@
+# Local datasets (raw archives and processed splits)
 datasets/
+
+# Model weights and training artifacts
+models/
+experiments/
+
+# Generated training/evaluation reports (audit reports stay tracked)
+reports/*_training/
+reports/*_evaluation/
+
+# Python
+__pycache__/
+*.pyc
