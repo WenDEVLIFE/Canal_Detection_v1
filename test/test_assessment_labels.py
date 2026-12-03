@@ -177,3 +177,146 @@ def test_severity_still_attaches_to_unclassified_damage(engine):
     assert result["severity"] is not None
 
     assert result["severity_detail"] is not None
+
+
+# ============================================================
+# 8. COMBINED STATUS HONOURS UNVERIFIED DAMAGE
+# ============================================================
+
+def test_combined_all_unverified_is_not_unrecognized(engine):
+
+    result = engine.assess_damage(
+        [damage_detection("damage_0")]
+    )
+
+    assert result["status"] == (
+        AssessmentStatus.DAMAGE_TYPE_UNVERIFIED.value
+    )
+
+    combined = engine.combine_assessments(
+        damage_result=result,
+        waste_result=None,
+    )
+
+    assert combined["status"] == (
+        AssessmentStatus.DAMAGE_TYPE_UNVERIFIED.value
+    )
+
+    assert combined["status"] != (
+        AssessmentStatus.UNRECOGNIZED_DETECTIONS.value
+    )
+
+    assert combined["damage_detected"]
+
+
+def test_combined_verified_damage_wins_over_unverified(engine):
+
+    # combine_assessments takes one aggregated result per mode, so a
+    # mixed frame is the representable form of "verified + unverified".
+    result = engine.assess_damage([
+        damage_detection("crack"),
+        damage_detection("damage_0"),
+    ])
+
+    assert result["status"] == (
+        AssessmentStatus.POSSIBLE_DAMAGE_DETECTED.value
+    )
+
+    combined = engine.combine_assessments(
+        damage_result=result,
+        waste_result=None,
+    )
+
+    assert combined["status"] == (
+        AssessmentStatus.POSSIBLE_DAMAGE_DETECTED.value
+    )
+
+    assert combined["damage_detected"]
+
+
+def test_combined_unrecognized_only_unchanged(engine):
+
+    result = engine.assess_damage(
+        [damage_detection("banana")]
+    )
+
+    combined = engine.combine_assessments(
+        damage_result=result,
+        waste_result=None,
+    )
+
+    assert combined["status"] == (
+        AssessmentStatus.UNRECOGNIZED_DETECTIONS.value
+    )
+
+    assert not combined["damage_detected"]
+
+
+# ============================================================
+# 9. inspection_recommended SAFETY FLAG
+# ============================================================
+
+def test_unverified_damage_recommends_inspection(engine):
+
+    result = engine.assess_damage(
+        [damage_detection("damage_0")]
+    )
+
+    assert MaintenanceAction.MANUAL_REVIEW.value in (
+        result["recommended_actions"]
+    )
+
+    assert result["inspection_recommended"] is True
+
+
+def test_verified_crack_still_recommends_inspection(engine):
+
+    result = engine.assess_damage(
+        [damage_detection("crack")]
+    )
+
+    assert result["inspection_recommended"] is True
+
+
+def test_no_damage_does_not_recommend_inspection(engine):
+
+    result = engine.assess_damage([])
+
+    assert result["status"] == (
+        AssessmentStatus.NO_DAMAGE_DETECTED.value
+    )
+
+    assert result["inspection_recommended"] is False
+
+
+def test_unrecognized_only_recommends_inspection(engine):
+
+    # Unrecognized-only already carries MANUAL_REVIEW. The safety flag
+    # now follows that action, so it flips from False to True. The
+    # combined status semantics are unchanged (see test above).
+    result = engine.assess_damage(
+        [damage_detection("banana")]
+    )
+
+    assert MaintenanceAction.MANUAL_REVIEW.value in (
+        result["recommended_actions"]
+    )
+
+    assert result["inspection_recommended"] is True
+
+
+def test_pure_waste_inspection_flag_unchanged(engine):
+
+    result = engine.assess_waste([
+        damage_detection("garbage"),
+    ])
+
+    assert result["status"] == (
+        AssessmentStatus.POSSIBLE_WASTE_DETECTED.value
+    )
+
+    assert MaintenanceAction.MANUAL_REVIEW.value not in (
+        result["recommended_actions"]
+    )
+
+    assert result["inspection_recommended"] is False

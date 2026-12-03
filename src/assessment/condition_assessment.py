@@ -399,6 +399,7 @@ class ConditionAssessment:
                 for action in (
                     MaintenanceAction.STRUCTURAL_INSPECTION,
                     MaintenanceAction.REPAIR_INSPECTION,
+                    MaintenanceAction.MANUAL_REVIEW,
                 )
             ),
 
@@ -874,12 +875,24 @@ class ConditionAssessment:
             dict.fromkeys(actions)
         )
 
-        damage_detected = (
+        damage_verified = (
             damage_result is not None
 
             and damage_result["status"] ==
             AssessmentStatus.POSSIBLE_DAMAGE_DETECTED.value
         )
+
+        damage_unverified = (
+            damage_result is not None
+
+            and damage_result["status"] ==
+            AssessmentStatus.DAMAGE_TYPE_UNVERIFIED.value
+        )
+
+        # An unverified damage type is still damage. Treating it as
+        # "not detected" used to let MANUAL_REVIEW degrade the combined
+        # status to UNRECOGNIZED_DETECTIONS, hiding a real detection.
+        damage_detected = damage_verified or damage_unverified
 
         waste_detected = (
             waste_result is not None
@@ -904,10 +917,16 @@ class ConditionAssessment:
                 AssessmentStatus.MULTIPLE_MAINTENANCE_CONCERNS
             )
 
-        elif damage_detected:
+        elif damage_verified:
 
             status = (
                 AssessmentStatus.POSSIBLE_DAMAGE_DETECTED
+            )
+
+        elif damage_unverified:
+
+            status = (
+                AssessmentStatus.DAMAGE_TYPE_UNVERIFIED
             )
 
         elif waste_detected:
