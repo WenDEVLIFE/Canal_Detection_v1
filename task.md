@@ -76,22 +76,23 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 - [x] Measure F1-score, mAP50 and mAP50–95. Evidence: `reports/damage_evaluation/damage_test/evaluation_metrics.json`.
 - [x] Generate confusion matrices and precision-recall curves. Evidence: `reports/damage_evaluation/damage_test/*.png`.
 - [x] Review false positives and false negatives by failure mode. Evidence: cross-class confusion is 8/3100 boxes; damage_0 AP50 0.484 vs AP50-95 0.246 indicates ambiguous box extent.
-- [x] Evaluate on the untouched test split. Evidence: damage test mAP50 0.504, mAP50–95 0.307, 228 images.
+- [x] Evaluate on the untouched test split. Evidence: damage test mAP50 0.5432, mAP50-95 0.3253, per-class AP50 0.4544 (damage_0) / 0.6319 (damage_1), 228 images, `rect=False`.
+- [ ] Re-run the per-class precision/recall and confusion-matrix reports with `rect=False` so they match the test-split numbers above.
 - [ ] Test generalization on local canal images without tuning on them.
 - [ ] Document domain mismatch and model-selection rationale.
 - [ ] Do not infer real-world safety from dataset metrics.
 
 ## Phase 5 — Edge AI optimization
 
-- [ ] Export candidate models to ONNX.
-- [ ] Convert compatible candidates to TensorFlow Lite.
-- [ ] Verify preprocessing, output schema and prediction parity.
+- [x] Export candidate models to ONNX. Evidence: `models/exported/onnx/damage.onnx`, FP32, opset 17, batch 1, 640. Output `(1, 6, 8400)` with `embedded_nms: False`.
+- [ ] Convert compatible candidates to TensorFlow Lite. Blocked: LiteRT export corrupted the training venv and then failed with a duplicate `aten.miopen_batch_norm` registration. Decision taken: ship ONNX instead; use an isolated venv if TFLite is ever revisited.
+- [x] Verify preprocessing, output schema and prediction parity. Evidence: tensor parity mean abs error 1.5e-5 (synthetic) and 1.95e-5 (real image); PyTorch vs ONNX val mAP50 0.5929 vs 0.5928 under identical settings.
 - [ ] Evaluate FP16 variants.
-- [ ] Evaluate INT8 variants using training-only calibration data.
-- [ ] Compare model file sizes.
+- [x] Evaluate INT8 variants using training-only calibration data. Evidence: dynamic INT8 via onnxruntime (no calibration set required), `damage_int8.onnx`, val mAP50 0.5814 vs FP32 0.5928 at default rect, gate `max-map-drop 0.02` passed.
+- [x] Compare model file sizes. Evidence: `.pt` 5.26 MiB, ONNX FP32 10.13 MiB, ONNX INT8 2.87 MiB (28.4%).
 - [ ] Benchmark inference latency and sustained performance.
 - [ ] Measure mobile memory consumption.
-- [ ] Quantify accuracy changes after optimization.
+- [x] Quantify accuracy changes after optimization. Evidence: INT8 delta mAP50 -0.0114 (-1.9%), mAP50-95 +0.0006.
 - [ ] Record the selected deployment artifact and attribution.
 
 ## Phase 6 — Mobile development
@@ -131,4 +132,8 @@ Two decisions are now blocking further progress, in priority order:
 1. **Waste training data.** The publisher split is 97 train / 315 val / 158 test. 97 images is the binding constraint on waste model quality. Decide between re-splitting with source-group metadata, requesting the 24 source-group IDs from the authors, or accepting a weak waste model for now.
 2. **DamSegment class-ID mapping.** The damage model separates its two classes almost perfectly (8 cross-class errors in ~3,100 test boxes), but `damage_0` and `damage_1` still have no verified semantic names. Do not describe them as "crack" and "spalling" until the authoritative source confirms the mapping.
 
-Known ceiling for damage: `damage_0` AP50 is ~0.48 across yolo11n and yolo11s, on data that is natively 640×640 with geometrically clean annotations. Model capacity, resolution and label corruption have each been tested and rejected as causes. The remaining cause is ambiguous box extent, so further gains require relabeling or task redefinition, not more training.
+Known ceiling for damage: `damage_0` AP50 is ~0.45 on the test split with `rect=False`, on data that is natively 640×640 with geometrically clean annotations. Model capacity, resolution and label corruption have each been tested and rejected as causes. The remaining cause is ambiguous box extent, so further gains require relabeling or task redefinition, not more training.
+
+## Evaluation protocol
+
+Every reported metric must state its evaluation harness. Ultralytics' `rect` flag alone changes mAP50 by roughly 0.04 on this dataset, and the shift is not the same direction on every split (test: `rect=False` 0.5432 vs `rect=True` 0.5045; the training run's internal validation of 0.6293 came from a different harness and is not comparable). Standardize on `rect=False` for all quoted numbers, and never compare figures produced by different harnesses.
