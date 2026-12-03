@@ -50,6 +50,10 @@ class AssessmentStatus(str, Enum):
 
     UNRECOGNIZED_DETECTIONS = "UNRECOGNIZED_DETECTIONS"
 
+    # Damage was detected but its specific type could not be verified.
+    # This is distinct from a confident crack/spalling classification.
+    DAMAGE_TYPE_UNVERIFIED = "DAMAGE_TYPE_UNVERIFIED"
+
 
 # ============================================================
 # MAINTENANCE ACTIONS
@@ -86,6 +90,15 @@ class ConditionAssessment:
         "spalling": "spalling",
         "spall": "spalling",
         "concrete_spalling": "spalling",
+
+        # The promoted damage model emits these placeholder class names.
+        # This mapping to a neutral "unclassified_damage" category is
+        # DELIBERATELY UNVERIFIED. Do not map them to "crack" or
+        # "spalling" until the authoritative DamSegment class-ID
+        # documentation is available; guessing here would fabricate the
+        # class semantics.
+        "damage_0": "unclassified_damage",
+        "damage_1": "unclassified_damage",
     }
 
     WASTE_LABELS = {
@@ -328,6 +341,19 @@ class ConditionAssessment:
             for action in actions
         ]
 
+        # Honest detection counts. ``detections`` holds only detections
+        # that mapped to a canonical label; ``unrecognized`` holds the
+        # normalized names that did not. Both were derived from the same
+        # confidence-filtered input, so their sum is the number of
+        # detections that actually reached classification.
+        unrecognized_classes = sorted(
+            set(unrecognized or [])
+        )
+
+        recognized_detection_count = len(detections)
+
+        unrecognized_detection_count = len(unrecognized or [])
+
         return {
             "assessment_version": ASSESSMENT_VERSION,
 
@@ -345,7 +371,14 @@ class ConditionAssessment:
 
             "recommended_actions": action_values,
 
-            "total_detections": len(detections),
+            "total_detections": (
+                recognized_detection_count
+                + unrecognized_detection_count
+            ),
+
+            "recognized_detections": recognized_detection_count,
+
+            "unrecognized_detections": unrecognized_detection_count,
 
             "class_counts": class_counts,
 
@@ -359,9 +392,7 @@ class ConditionAssessment:
                 )
             ),
 
-            "unrecognized_classes": sorted(
-                set(unrecognized or [])
-            ),
+            "unrecognized_classes": unrecognized_classes,
 
             "inspection_recommended": any(
                 action in actions
@@ -493,6 +524,18 @@ class ConditionAssessment:
 
         recommendations = []
 
+        # Precedence: a verified damage type always wins over the
+        # unverified placeholder. We must not downgrade a confident
+        # crack/spalling classification just because a placeholder
+        # class also appears in the same frame.
+        has_known_damage_type = bool(
+            detected_classes & {"crack", "spalling"}
+        )
+
+        has_unclassified_damage = (
+            "unclassified_damage" in detected_classes
+        )
+
         if "crack" in detected_classes:
 
             actions.append(
@@ -513,11 +556,29 @@ class ConditionAssessment:
                 "Inspect deteriorating concrete surfaces."
             )
 
+        # Only route to the unverified-type path when no known type is
+        # present. The wording below must never imply crack or spalling.
+        if has_unclassified_damage and not has_known_damage_type:
+
+            if MaintenanceAction.MANUAL_REVIEW not in actions:
+
+                actions.append(
+                    MaintenanceAction.MANUAL_REVIEW
+                )
+
+            recommendations.append(
+                "Damage was detected, but the damage type could "
+                "not be verified. A human should confirm which "
+                "damage class is present."
+            )
+
         if unrecognized or not actions:
 
-            actions.append(
-                MaintenanceAction.MANUAL_REVIEW
-            )
+            if MaintenanceAction.MANUAL_REVIEW not in actions:
+
+                actions.append(
+                    MaintenanceAction.MANUAL_REVIEW
+                )
 
             recommendations.append(
                 "Review unrecognized or unsupported detections."
@@ -528,16 +589,33 @@ class ConditionAssessment:
             "maintenance professional."
         )
 
+        if has_unclassified_damage and not has_known_damage_type:
+
+            status = (
+                AssessmentStatus.DAMAGE_TYPE_UNVERIFIED
+            )
+
+            message = (
+                "Damage was detected, but the damage type "
+                "could not be verified."
+            )
+
+        else:
+
+            status = (
+                AssessmentStatus.POSSIBLE_DAMAGE_DETECTED
+            )
+
+            message = (
+                "Possible visible structural damage detected."
+            )
+
         return self.create_result(
             mode="damage",
 
-            status=(
-                AssessmentStatus.POSSIBLE_DAMAGE_DETECTED
-            ),
+            status=status,
 
-            message=(
-                "Possible visible structural damage detected."
-            ),
+            message=message,
 
             recommendation=" ".join(recommendations),
 
