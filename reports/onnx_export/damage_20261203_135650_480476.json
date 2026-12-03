@@ -1,0 +1,124 @@
+{
+    "timestamp": "2026-12-03T13:56:50.480397+08:00",
+    "model_name": "damage",
+    "test_input": "datasets/processed/damage/images/test/E (100).jpg",
+    "export": {
+        "model_name": "damage",
+        "source_model": "/mnt/c/Users/Administrator/PycharmProjects/Canal_Detection_v1/models/trained/damage/best.pt",
+        "exported_model": "/mnt/c/Users/Administrator/PycharmProjects/Canal_Detection_v1/models/exported/onnx/damage.onnx",
+        "classes": {
+            "0": "damage_0",
+            "1": "damage_1"
+        },
+        "export_time_ms": 2796.664781999425,
+        "source_size_mib": 5.260156631469727,
+        "onnx_size_mib": 10.132869720458984,
+        "image_size": 640,
+        "batch_size": 1,
+        "opset": 17,
+        "simplified": false,
+        "dynamic_input": false,
+        "precision": "FP32",
+        "embedded_nms": false
+    },
+    "validation": {
+        "valid": true,
+        "ir_version": 8,
+        "producer_name": "pytorch",
+        "producer_version": "2.15.0",
+        "number_of_nodes": 355,
+        "number_of_initializers": 175,
+        "opset_imports": [
+            {
+                "domain": "",
+                "version": 17
+            }
+        ]
+    },
+    "model_information": {
+        "inputs": [
+            {
+                "name": "images",
+                "shape": [
+                    1,
+                    3,
+                    640,
+                    640
+                ],
+                "type": "tensor(float)"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "output0",
+                "shape": [
+                    1,
+                    6,
+                    8400
+                ],
+                "type": "tensor(float)"
+            }
+        ],
+        "providers": [
+            "CPUExecutionProvider"
+        ]
+    },
+    "smoke_test": {
+        "passed": true,
+        "outputs": [
+            {
+                "index": 0,
+                "shape": [
+                    1,
+                    6,
+                    8400
+                ],
+                "dtype": "float32",
+                "minimum": 0.0,
+                "maximum": 672.0223388671875
+            }
+        ]
+    },
+    "output_comparison": {
+        "passed": true,
+        "pytorch_shape": [
+            1,
+            6,
+            8400
+        ],
+        "onnx_shape": [
+            1,
+            6,
+            8400
+        ],
+        "mean_absolute_error": 1.953518221853301e-05,
+        "maximum_absolute_error": 0.0023193359375,
+        "root_mean_squared_error": 5.7510322221787646e-05,
+        "absolute_tolerance": 0.001,
+        "relative_tolerance": 0.001
+    },
+    "benchmark": {
+        "execution_provider": "CPUExecutionProvider",
+        "iterations": 100,
+        "warmup_iterations": 10,
+        "mean_latency_ms": 215.16456164001283,
+        "median_latency_ms": 147.1303110010922,
+        "min_latency_ms": 50.55257500134758,
+        "max_latency_ms": 564.3097499996657,
+        "p95_latency_ms": 443.651522051914,
+        "p99_latency_ms": 494.9771859299293,
+        "std_latency_ms": 137.3098961899151,
+        "estimated_fps": 4.6476054996132605,
+        "target_fps": 30,
+        "target_latency_ms": 33.333333333333336,
+        "meets_fps_target": false,
+        "meets_p95_latency_target": false,
+        "latency_scope": "ONNX Runtime execution only"
+    },
+    "dependencies": {
+        "torch": "2.15.0+cu132",
+        "ultralytics": "8.4.226",
+        "onnx": "1.23.2",
+        "onnxruntime": "1.32.0"
+    }
+}
