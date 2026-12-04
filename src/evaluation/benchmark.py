@@ -31,10 +31,6 @@ WASTE_MODEL = (
     ROOT_DIR / "models/trained/waste/best.pt"
 )
 
-TEST_IMAGES = (
-    ROOT_DIR / "tests/test_images/local_canals"
-)
-
 REPORT_DIR = (
     ROOT_DIR / "reports/benchmarks"
 )
@@ -105,6 +101,21 @@ def get_vram_usage(device):
     return torch.cuda.memory_allocated(int(device)) / MIB
 
 
+def reset_peak_memory(device):
+    """Reset CUDA peak-memory counters, ignoring unsupported device indices."""
+
+    if device == "cpu":
+        return
+
+    try:
+        torch.cuda.reset_peak_memory_stats(int(device))
+    except RuntimeError:
+        # Some CUDA builds reject an explicit device index for this
+        # counter reset. Peak-memory stats are diagnostic only, so a
+        # failed reset must not abort the benchmark.
+        pass
+
+
 # ============================================================
 # IMAGE PREPARATION
 # ============================================================
@@ -146,7 +157,9 @@ def load_test_images(source, max_images=20):
         })
 
     if not images:
-        raise ValueError("No valid benchmark images found.")
+        raise ValueError(
+            f"No valid benchmark images found in: {source}"
+        )
 
     print(f"Loaded {len(images)} benchmark images.")
 
@@ -290,6 +303,10 @@ def calculate_statistics(latencies):
         statistics["p95_latency_ms"] <= TARGET_LATENCY_MS
     )
 
+    statistics["meets_p99_latency_target"] = (
+        statistics["p99_latency_ms"] <= TARGET_LATENCY_MS
+    )
+
     return statistics
 
 
@@ -322,8 +339,7 @@ def benchmark_model(
 
     vram_before = get_vram_usage(device)
 
-    if device != "cpu":
-        torch.cuda.reset_peak_memory_stats(int(device))
+    reset_peak_memory(device)
 
     model = None
 
@@ -365,7 +381,7 @@ def benchmark_model(
                 ) / MIB
             )
 
-            torch.cuda.reset_peak_memory_stats(int(device))
+            reset_peak_memory(device)
 
         else:
             initialization_peak_vram = None
@@ -810,7 +826,11 @@ def main():
     parser.add_argument(
         "--source",
         type=Path,
-        default=TEST_IMAGES,
+        default=None,
+        help=(
+            "Directory or image file to benchmark. Required; "
+            "for example datasets/processed/damage/images/test"
+        ),
     )
 
     parser.add_argument(
@@ -850,6 +870,12 @@ def main():
     )
 
     args = parser.parse_args()
+
+    if args.source is None:
+        parser.error(
+            "No --source given. Provide a directory of images, "
+            "for example datasets/processed/damage/images/test"
+        )
 
     if args.iterations < 1:
         parser.error("--iterations must be positive.")
