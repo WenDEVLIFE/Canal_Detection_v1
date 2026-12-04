@@ -22,3 +22,4 @@ pytest-cov
 numpy
 opencv-python
 pyyaml
+torch

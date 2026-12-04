@@ -91,14 +91,21 @@ class ConditionAssessment:
         "spall": "spalling",
         "concrete_spalling": "spalling",
 
-        # The promoted damage model emits these placeholder class names.
-        # This mapping to a neutral "unclassified_damage" category is
-        # DELIBERATELY UNVERIFIED. Do not map them to "crack" or
-        # "spalling" until the authoritative DamSegment class-ID
-        # documentation is available; guessing here would fabricate the
-        # class semantics.
-        "damage_0": "unclassified_damage",
-        "damage_1": "unclassified_damage",
+        # DamSegment ships integer class IDs only. Mapping corroborated from
+        # the dataset's published figures (Data in Brief 2026;66:112671,
+        # PMC13247583): Fig. 5 shows class 0 annotations are elongated crack
+        # boxes, and Fig. 8 colour-codes the Roboflow crack class separately
+        # from the spalling polygon. The authors do not state the mapping in
+        # prose, so treat it as figure-corroborated rather than
+        # author-confirmed. Verify before any safety-relevant claim.
+        "damage_0": "crack",
+        "damage_1": "spalling",
+
+        # No source label currently maps to "unclassified_damage". The
+        # canonical label and its DAMAGE_TYPE_UNVERIFIED routing are kept
+        # so a future model can still declare damage of unknown type; the
+        # self-mapping lets a detector emit that name directly.
+        "unclassified_damage": "unclassified_damage",
     }
 
     WASTE_LABELS = {
@@ -554,7 +561,7 @@ class ConditionAssessment:
             )
 
             recommendations.append(
-                "Inspect deteriorating concrete surfaces."
+                "Inspect possible concrete spalling."
             )
 
         # Only route to the unverified-type path when no known type is

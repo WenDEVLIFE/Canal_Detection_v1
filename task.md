@@ -51,9 +51,9 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 - [x] Assign perceptual groups atomically to one split.
 - [x] Verify that no generated perceptual group crosses train/validation/test.
 - [ ] Recover author-provided DamSegment parent-image/source-group metadata.
-- [ ] Confirm DamSegment class-ID names from authoritative source documentation.
+- [ ] Confirm DamSegment class-ID names from authoritative source documentation. Partially resolved: `0 = crack`, `1 = spalling`, corroborated from the dataset's own published figures (Data in Brief 2026;66:112671, PMC13247583) and local box geometry — see `DAMAGE_LABELS` provenance comment. Written author confirmation is still outstanding.
 - [ ] Replace the proxy split if author provenance becomes available.
-- [ ] Create verified `data.yaml` files after class mappings are confirmed.
+- [x] Create `data.yaml` files for both datasets. Evidence: `datasets/processed/{damage,waste}/data.yaml`, validated by each trainer and by `check_det_dataset`. Damage class names remain placeholders in the YAML until retraining with the resolved mapping.
 - [ ] Review the dataset gate in `docs/DATASET.md` before training.
 
 ## Phase 3 — Model training

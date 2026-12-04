@@ -25,10 +25,10 @@ def damage_detection(class_name, confidence=0.90):
 
 
 # ============================================================
-# 1. PLACEHOLDER LABELS ARE CLASSIFIED, NOT UNRECOGNIZED
+# 1. DAMSEGMENT CLASS IDS ARE CLASSIFIED, NOT UNRECOGNIZED
 # ============================================================
 
-def test_damage_0_is_not_unrecognized(engine):
+def test_damage_0_maps_to_crack(engine):
 
     result = engine.assess_damage(
         [damage_detection("damage_0")]
@@ -40,50 +40,33 @@ def test_damage_0_is_not_unrecognized(engine):
 
     assert result["recognized_detections"] == 1
 
-    assert result["class_counts"] == {"unclassified_damage": 1}
+    assert result["class_counts"] == {"crack": 1}
+
+
+def test_damage_1_maps_to_spalling(engine):
+
+    result = engine.assess_damage(
+        [damage_detection("damage_1")]
+    )
+
+    assert "damage_1" not in result["unrecognized_classes"]
+
+    assert result["unrecognized_detections"] == 0
+
+    assert result["recognized_detections"] == 1
+
+    assert result["class_counts"] == {"spalling": 1}
 
 
 # ============================================================
-# 2. UNVERIFIED TYPE ROUTING WITHOUT FABRICATING A CLASS
+# 2. RESOLVED CLASS IDS PRODUCE A REAL RECOMMENDATION
 # ============================================================
 
-def test_damage_0_only_reports_unverified_type(engine):
+def test_damage_0_only_reports_possible_damage(engine):
 
     result = engine.assess_damage(
         [damage_detection("damage_0")]
     )
-
-    assert result["status"] == (
-        AssessmentStatus.DAMAGE_TYPE_UNVERIFIED.value
-    )
-
-    assert MaintenanceAction.MANUAL_REVIEW.value in (
-        result["recommended_actions"]
-    )
-
-    combined_text = (
-        result["message"] + " " + result["recommendation"]
-    ).lower()
-
-    assert "damage" in combined_text
-    assert "type" in combined_text
-    assert "verif" in combined_text
-
-    # The unverified path must not assert a specific damage type.
-    assert "crack" not in combined_text
-    assert "spalling" not in combined_text
-
-
-# ============================================================
-# 3. KNOWN TYPE TAKES PRECEDENCE OVER THE PLACEHOLDER
-# ============================================================
-
-def test_known_type_wins_over_unclassified(engine):
-
-    result = engine.assess_damage([
-        damage_detection("crack"),
-        damage_detection("damage_0"),
-    ])
 
     assert result["status"] == (
         AssessmentStatus.POSSIBLE_DAMAGE_DETECTED.value
@@ -97,19 +80,77 @@ def test_known_type_wins_over_unclassified(engine):
         result["recommended_actions"]
     )
 
+    assert result["inspection_recommended"] is True
+
+    combined_text = (
+        result["message"] + " " + result["recommendation"]
+    ).lower()
+
+    assert "crack" in combined_text
+    assert "spalling" not in combined_text
+    assert "could not be verified" not in combined_text
+
+
+def test_damage_1_only_recommendation_names_spalling(engine):
+
+    result = engine.assess_damage(
+        [damage_detection("damage_1")]
+    )
+
+    assert result["status"] == (
+        AssessmentStatus.POSSIBLE_DAMAGE_DETECTED.value
+    )
+
+    assert MaintenanceAction.REPAIR_INSPECTION.value in (
+        result["recommended_actions"]
+    )
+
+    assert result["inspection_recommended"] is True
+
+    assert "spalling" in result["recommendation"].lower()
+
 
 # ============================================================
-# 4. CLASS COUNTS SURFACE THE UNCLASSIFIED CATEGORY
+# 3. BOTH RESOLVED TYPES IN ONE FRAME
 # ============================================================
 
-def test_class_counts_includes_unclassified_damage(engine):
+def test_crack_and_spalling_both_recommend_inspection(engine):
+
+    result = engine.assess_damage([
+        damage_detection("crack"),
+        damage_detection("damage_1"),
+    ])
+
+    assert result["status"] == (
+        AssessmentStatus.POSSIBLE_DAMAGE_DETECTED.value
+    )
+
+    assert MaintenanceAction.STRUCTURAL_INSPECTION.value in (
+        result["recommended_actions"]
+    )
+
+    assert MaintenanceAction.REPAIR_INSPECTION.value in (
+        result["recommended_actions"]
+    )
+
+
+# ============================================================
+# 4. CLASS COUNTS SURFACE CRACK / SPALLING, NOT A PLACEHOLDER
+# ============================================================
+
+def test_class_counts_use_resolved_labels(engine):
 
     result = engine.assess_damage([
         damage_detection("damage_0"),
         damage_detection("damage_1"),
     ])
 
-    assert result["class_counts"]["unclassified_damage"] == 2
+    assert result["class_counts"] == {
+        "crack": 1,
+        "spalling": 1,
+    }
+
+    assert "unclassified_damage" not in result["class_counts"]
 
 
 # ============================================================
@@ -166,7 +207,7 @@ def test_unknown_class_still_unrecognized(engine):
 # 7. SEVERITY STILL ATTACHES (REGRESSION GUARD)
 # ============================================================
 
-def test_severity_still_attaches_to_unclassified_damage(engine):
+def test_severity_still_attaches_to_resolved_damage(engine):
 
     result = engine.assess(
         mode="damage",
@@ -185,8 +226,11 @@ def test_severity_still_attaches_to_unclassified_damage(engine):
 
 def test_combined_all_unverified_is_not_unrecognized(engine):
 
+    # No dataset label maps to "unclassified_damage" any more, but a
+    # detector can still emit the canonical name directly. The
+    # unverified-type path must survive for such future models.
     result = engine.assess_damage(
-        [damage_detection("damage_0")]
+        [damage_detection("unclassified_damage")]
     )
 
     assert result["status"] == (
@@ -215,7 +259,7 @@ def test_combined_verified_damage_wins_over_unverified(engine):
     # mixed frame is the representable form of "verified + unverified".
     result = engine.assess_damage([
         damage_detection("crack"),
-        damage_detection("damage_0"),
+        damage_detection("unclassified_damage"),
     ])
 
     assert result["status"] == (
@@ -253,13 +297,65 @@ def test_combined_unrecognized_only_unchanged(engine):
 
 
 # ============================================================
-# 9. inspection_recommended SAFETY FLAG
+# 9. UNVERIFIED FALLBACK PATH SURVIVES FOR FUTURE MODELS
+# ============================================================
+
+def test_unclassified_damage_routes_to_unverified(engine):
+
+    result = engine.assess_damage(
+        [damage_detection("unclassified_damage")]
+    )
+
+    assert result["status"] == (
+        AssessmentStatus.DAMAGE_TYPE_UNVERIFIED.value
+    )
+
+    assert result["class_counts"] == {
+        "unclassified_damage": 1
+    }
+
+    assert MaintenanceAction.MANUAL_REVIEW.value in (
+        result["recommended_actions"]
+    )
+
+    combined_text = (
+        result["message"] + " " + result["recommendation"]
+    ).lower()
+
+    assert "type" in combined_text
+    assert "verif" in combined_text
+
+    # The unverified path must not assert a specific damage type.
+    assert "crack" not in combined_text
+    assert "spalling" not in combined_text
+
+
+def test_unclassified_damage_can_be_mixed_with_known_type(engine):
+
+    result = engine.assess_damage([
+        damage_detection("crack"),
+        damage_detection("unclassified_damage"),
+    ])
+
+    # A confident crack must win over the unverified placeholder.
+    assert result["status"] == (
+        AssessmentStatus.POSSIBLE_DAMAGE_DETECTED.value
+    )
+
+    assert result["class_counts"] == {
+        "crack": 1,
+        "unclassified_damage": 1,
+    }
+
+
+# ============================================================
+# 10. inspection_recommended SAFETY FLAG
 # ============================================================
 
 def test_unverified_damage_recommends_inspection(engine):
 
     result = engine.assess_damage(
-        [damage_detection("damage_0")]
+        [damage_detection("unclassified_damage")]
     )
 
     assert MaintenanceAction.MANUAL_REVIEW.value in (
