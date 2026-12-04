@@ -90,10 +90,30 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 - [ ] Evaluate FP16 variants.
 - [x] Evaluate INT8 variants using training-only calibration data. Evidence: dynamic INT8 via onnxruntime (no calibration set required), `damage_int8.onnx`, val mAP50 0.5814 vs FP32 0.5928 at default rect, gate `max-map-drop 0.02` passed.
 - [x] Compare model file sizes. Evidence: `.pt` 5.26 MiB, ONNX FP32 10.13 MiB, ONNX INT8 2.87 MiB (28.4%).
-- [ ] Benchmark inference latency and sustained performance.
+- [x] Benchmark inference latency and sustained performance. Evidence: desktop CPU only, see Deployment candidates below. Sustained/thermal performance and on-device latency remain unmeasured.
 - [ ] Measure mobile memory consumption.
-- [x] Quantify accuracy changes after optimization. Evidence: INT8 delta mAP50 -0.0114 (-1.9%), mAP50-95 +0.0006.
-- [ ] Record the selected deployment artifact and attribution.
+- [x] Quantify accuracy changes after optimization. Evidence: INT8 delta mAP50 -0.0114 (-1.9%) at 640; 480-vs-640 costs -0.0355 test mAP50.
+- [ ] Record the selected deployment artifact and attribution. Decision open — see below.
+
+### Deployment candidates (damage model)
+
+All accuracy figures below are `rect=False`. Latency harness: 20 test images, 3 warmup + 30 measured iterations, ONNX Runtime 1.32.0 on `CPUExecutionProvider`, AMD Ryzen 7 5700G. ONNX rows exclude NMS; the `.pt` row includes it. Do not compare these numbers against the earlier benchmark-harness figures.
+
+| Candidate | Size | Test mAP50 | Test AP50 c0 / c1 | CPU latency (1 thr) | CPU latency (4 thr) |
+|---|---:|---:|---|---:|---:|
+| 640 ONNX FP32 | 10.13 MiB | 0.5432 | 0.4544 / 0.6319 | 99.01 ms | 48.47 ms |
+| 480 ONNX FP32 | 10.13 MiB | 0.5077 | 0.4401 / 0.5754 | 49.81 ms | 21.77 ms |
+| 480 ONNX INT8 | 2.80 MiB | not re-measured at 480 | — | 220.86 ms | 81.85 ms |
+| 640 ONNX INT8 | 2.87 MiB | gate passed at 640 (val −0.0114) | — | 327.36 ms | 153.31 ms |
+
+Findings that constrain the choice:
+
+- Smaller input buys roughly 2× latency, not 4×, for a 0.0355 test-mAP50 cost. The loss concentrates on `damage_1` (−0.0565); `damage_0` barely moves (−0.0143).
+- INT8 is 3× to 4× **slower** than FP32 on this x86 CPU at both thread counts. The ONNX Runtime QDQ path is unaccelerated here. INT8 is only viable through an ARM hardware delegate (XNNPACK/QNN/NNAPI) and must be re-measured on a device.
+- ONNX FP32 at 1 thread (49.81 ms, no NMS) costs about the same as PyTorch at 1 thread including NMS (49.06 ms). The export's value is portability, not raw speed.
+- **The 30 FPS / 33.3 ms target is not supported by any measurement so far.** Best desktop CPU case is 21.77 ms plus NMS at 4 threads. A mid-range phone will be slower. Revise the target or measure on hardware before claiming it.
+
+Selection is deliberately unresolved: 640 (0.543 mAP) versus 480 (0.507 mAP, ~2× faster) cannot be settled without an on-device measurement, which is gated on Phase 6 hardware.
 
 ## Phase 6 — Mobile development
 
