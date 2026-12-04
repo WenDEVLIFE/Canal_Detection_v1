@@ -115,6 +115,17 @@ Findings that constrain the choice:
 
 Selection is deliberately unresolved: 640 (0.543 mAP) versus 480 (0.507 mAP, ~2× faster) cannot be settled without an on-device measurement, which is gated on Phase 6 hardware.
 
+Artifact map for `models/exported/onnx/` (gitignored, machine-local):
+
+| File | Contents |
+|---|---|
+| `damage.onnx` | 640 FP32 — canonical path written by the export script |
+| `damage_640_int8.onnx` | 640 dynamic INT8 |
+| `damage_480.onnx` | 480 FP32 |
+| `damage_480_int8.onnx` | 480 dynamic INT8 |
+
+The 640 PyTorch checkpoint remains the promoted model at `models/trained/damage/best.pt`; the 480 candidate lives only in its experiment directory.
+
 ## Phase 6 — Mobile development
 
 - [ ] Create the Flutter application shell.
