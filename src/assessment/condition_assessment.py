@@ -116,6 +116,13 @@ class ConditionAssessment:
         "floating_garbage": "garbage",
         "vegetation": "vegetation",
         "aquatic_vegetation": "vegetation",
+
+        # IWHR_AI_Lable_Floater_V1 annotates a single class, "floater", which
+        # covers household waste AND floating water plants or algae. Mapping it
+        # to "garbage" would overstate what was seen, so it gets a neutral
+        # canonical label that still routes to a cleaning action.
+        "floater": "floating_debris",
+        "floating_debris": "floating_debris",
     }
 
     def __init__(
@@ -685,6 +692,21 @@ class ConditionAssessment:
 
             recommendations.append(
                 "Inspect and assess visible waste accumulation."
+            )
+
+        if "floating_debris" in detected_classes:
+
+            # A single "floater" class can contain both litter and water
+            # plants, so the action is removal; the wording stays neutral
+            # about what the debris is.
+            if MaintenanceAction.CLEANING_ASSESSMENT not in actions:
+
+                actions.append(
+                    MaintenanceAction.CLEANING_ASSESSMENT
+                )
+
+            recommendations.append(
+                "Inspect and assess floating debris accumulation."
             )
 
         if "vegetation" in detected_classes:

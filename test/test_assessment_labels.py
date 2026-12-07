@@ -416,3 +416,88 @@ def test_pure_waste_inspection_flag_unchanged(engine):
     )
 
     assert result["inspection_recommended"] is False
+
+# ============================================================
+# 10. IWHR "floater" MAPPING
+# ============================================================
+
+def test_iwhr_floater_maps_to_floating_debris(engine):
+
+    result = engine.assess(
+        mode="waste",
+        detections=[damage_detection("floater")],
+    )
+
+    assert result["status"] == (
+        AssessmentStatus.POSSIBLE_WASTE_DETECTED.value
+    )
+
+    assert result["class_counts"] == {"floating_debris": 1}
+
+    assert result["unrecognized_classes"] == []
+
+
+def test_iwhr_floater_recommends_cleaning_without_claiming_garbage(engine):
+
+    result = engine.assess(
+        mode="waste",
+        detections=[damage_detection("floater")],
+    )
+
+    assert MaintenanceAction.CLEANING_ASSESSMENT.value in (
+        result["recommended_actions"]
+    )
+
+    assert result["cleaning_assessment_recommended"] is True
+
+    recommendation = result["recommendation"].lower()
+
+    assert "floating debris" in recommendation
+
+    assert "garbage" not in recommendation
+
+
+def test_floater_and_garbage_do_not_duplicate_cleaning_action(engine):
+
+    result = engine.assess(
+        mode="waste",
+        detections=[
+            damage_detection("garbage"),
+            damage_detection("floater"),
+        ],
+    )
+
+    actions = result["recommended_actions"]
+
+    assert actions.count(MaintenanceAction.CLEANING_ASSESSMENT.value) == 1
+
+
+def test_floater_and_vegetation_keep_both_actions(engine):
+
+    result = engine.assess(
+        mode="waste",
+        detections=[
+            damage_detection("floater"),
+            damage_detection("vegetation"),
+        ],
+    )
+
+    actions = result["recommended_actions"]
+
+    assert MaintenanceAction.CLEANING_ASSESSMENT.value in actions
+
+    assert MaintenanceAction.VEGETATION_CLEARING.value in actions
+
+
+def test_unknown_waste_class_is_still_unrecognized(engine):
+
+    result = engine.assess(
+        mode="waste",
+        detections=[damage_detection("banana")],
+    )
+
+    assert result["status"] == (
+        AssessmentStatus.UNRECOGNIZED_DETECTIONS.value
+    )
+
+    assert result["unrecognized_classes"] == ["banana"]
