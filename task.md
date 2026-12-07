@@ -89,7 +89,7 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 - [ ] Convert compatible candidates to TensorFlow Lite. Blocked: LiteRT export corrupted the training venv and then failed with a duplicate `aten.miopen_batch_norm` registration. Decision taken: ship ONNX instead; use an isolated venv if TFLite is ever revisited.
 - [x] Verify preprocessing, output schema and prediction parity. Evidence: tensor parity mean abs error 1.5e-5 (synthetic) and 1.95e-5 (real image); PyTorch vs ONNX val mAP50 0.5929 vs 0.5928 under identical settings.
 - [ ] Evaluate FP16 variants.
-- [x] Evaluate INT8 variants using training-only calibration data. Evidence: dynamic INT8 via onnxruntime (no calibration set required), `damage_int8.onnx`, val mAP50 0.5814 vs FP32 0.5928 at default rect, gate `max-map-drop 0.02` passed.
+- [x] Evaluate INT8 variants using training-only calibration data. Evidence: dynamic INT8 via onnxruntime (no calibration set required). Damage: `damage_int8.onnx`, val mAP50 0.5814 vs 0.5928, gate passed. Waste: `waste_int8.onnx`, `rect=False` val mAP50 0.8474 vs FP32 0.8534 (−0.0060), test 0.9086 vs 0.9133 (−0.0047), gate passed on both splits. FP32 ONNX reproduces the PyTorch numbers exactly (val 0.8534, test 0.9133), which is stronger evidence of export fidelity than tensor parity alone.
 - [x] Compare model file sizes. Evidence: `.pt` 5.26 MiB, ONNX FP32 10.13 MiB, ONNX INT8 2.87 MiB (28.4%).
 - [x] Benchmark inference latency and sustained performance. Evidence: desktop CPU only, see Deployment candidates below. Sustained/thermal performance and on-device latency remain unmeasured.
 - [ ] Measure mobile memory consumption.
@@ -124,8 +124,10 @@ Artifact map for `models/exported/onnx/` (gitignored, machine-local):
 | `damage_640_int8.onnx` | 640 dynamic INT8 |
 | `damage_480.onnx` | 480 FP32 |
 | `damage_480_int8.onnx` | 480 dynamic INT8 |
+| `waste.onnx` | 640 FP32, single class `floater` |
+| `waste_int8.onnx` | 640 dynamic INT8, 2.87 MiB (28.4% of FP32) |
 
-The 640 PyTorch checkpoint remains the promoted model at `models/trained/damage/best.pt`; the 480 candidate lives only in its experiment directory.
+The 640 PyTorch checkpoint remains the promoted model at `models/trained/damage/best.pt`; the 480 candidate lives only in its experiment directory. The waste pair is promoted at `models/trained/waste/best.pt`.
 
 ## Phase 6 — Mobile development
 
