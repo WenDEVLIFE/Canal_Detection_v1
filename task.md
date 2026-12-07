@@ -8,8 +8,8 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 |---|---|---|
 | 1. Environment setup | Mostly complete; version evidence pending | Record reproducible environment metadata |
 | 2. Dataset engineering | Audit complete; provenance/class mapping caveats remain | Confirm DamSegment class IDs and provenance policy |
-| 3. Model training | Damage baseline complete; waste smoke test only | Waste split has only 97 training images — split decision required |
-| 4. Model evaluation | Damage test evaluation complete; waste pending | Verify DamSegment class-ID mapping before quoting class names |
+| 3. Model training | Damage and waste baselines complete | Waste is now single-class `floater`; yolo11s comparison pending for waste |
+| 4. Model evaluation | Damage and waste test evaluation complete | Verify DamSegment class-ID mapping wording before quoting class names |
 | 5. Edge AI optimization | Not started | Exported candidate required |
 | 6. Mobile development | Not started | Stable model contract required |
 
@@ -62,7 +62,7 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 - [x] Run a short structural-damage smoke test. Evidence: 3 epochs, `experiments/damage/yolo11n_640_20261203_102614_392325/`.
 - [x] Fine-tune the structural-damage YOLO11n model. Evidence: 100 epochs, val mAP50 0.629, `experiments/damage/yolo11n_640_20261203_104219_646251/`, weights promoted to `models/trained/damage/`.
 - [x] Run a short waste-detection smoke test. Evidence: 3 epochs, `experiments/waste/yolo11n_640_20261203_103715_297422/`. Metrics not meaningful because the 3-epoch warmup consumed the whole run.
-- [ ] Fine-tune the waste YOLO11n model.
+- [x] Fine-tune the waste YOLO11n model. Evidence: IWHR_AI_Lable_Floater_V1, single class `floater`, 100 epochs on 2402 train images, `experiments/waste/yolo11n_640_20261207_100628_360421/`, promoted to `models/trained/waste/`. Test mAP50 0.9133, mAP50-95 0.6447, P 0.936, R 0.825, `rect=False`.
 - [ ] Train comparable YOLO11s candidates. Damage candidate trained: val mAP50 0.652, `experiments/damage/yolo11s_640_20261203_120436_786581/`. Waste candidate pending.
 - [x] Save effective configuration, seeds, checkpoints and logs. Evidence: per-run `args.yaml`, `results.csv`, `weights/best.pt`, and `reports/damage_training/*.json`.
 - [x] Analyze training curves for overfitting and underfitting. Evidence: damage run plateaus ~epoch 75; `val/cls_loss` flat from epoch 75 while `train/cls_loss` keeps falling.
@@ -76,7 +76,8 @@ This checklist is the execution plan for the two-model offline canal-inspection 
 - [x] Measure F1-score, mAP50 and mAP50–95. Evidence: `reports/damage_evaluation/damage_test/evaluation_metrics.json`.
 - [x] Generate confusion matrices and precision-recall curves. Evidence: `reports/damage_evaluation/damage_test/*.png`.
 - [x] Review false positives and false negatives by failure mode. Evidence: cross-class confusion is 8/3100 boxes; damage_0 AP50 0.484 vs AP50-95 0.246 indicates ambiguous box extent.
-- [x] Evaluate on the untouched test split. Evidence: damage test mAP50 0.5432, mAP50-95 0.3253, per-class AP50 0.4544 (damage_0) / 0.6319 (damage_1), 228 images, `rect=False`.
+- [x] Evaluate on the untouched test split. Evidence: damage test mAP50 0.5432, mAP50-95 0.3253, per-class AP50 0.4544 (damage_0) / 0.6319 (damage_1), 228 images, `rect=False`. Waste test mAP50 0.9133, mAP50-95 0.6447, 300 images, `rect=False`.
+- [x] Evaluate the waste model end to end. Evidence: `WasteDetector` + coverage + assessment produce `POSSIBLE_WASTE_DETECTED` with `floating_debris` and a `CLEANING_ASSESSMENT` action.
 - [ ] Re-run the per-class precision/recall and confusion-matrix reports with `rect=False` so they match the test-split numbers above.
 - [ ] Test generalization on local canal images without tuning on them.
 - [ ] Document domain mismatch and model-selection rationale.
@@ -160,7 +161,7 @@ A task is complete only when the implementation works, the developer can explain
 
 Two decisions are now blocking further progress, in priority order:
 
-1. **Waste training data.** The publisher split is 97 train / 315 val / 158 test. 97 images is the binding constraint on waste model quality. Decide between re-splitting with source-group metadata, requesting the 24 source-group IDs from the authors, or accepting a weak waste model for now.
+1. **Waste dataset replaced.** Banjarmasin (97 train images) is superseded by IWHR_AI_Lable_Floater_V1 (2402 train images, single class `floater`). Banjarmasin is retained as an external-domain test set. The 2-class waste design (`floating_waste` + `river_vegetation`) is retired: no public dataset found supplies a reliable aquatic-vegetation class, and IWHR's single `floater` class covers both litter and water plants.
 2. **DamSegment class-ID mapping.** The damage model separates its two classes almost perfectly (8 cross-class errors in ~3,100 test boxes), but `damage_0` and `damage_1` still have no verified semantic names. Do not describe them as "crack" and "spalling" until the authoritative source confirms the mapping.
 
 Known ceiling for damage: `damage_0` AP50 is ~0.45 on the test split with `rect=False`, on data that is natively 640×640 with geometrically clean annotations. Model capacity, resolution and label corruption have each been tested and rejected as causes. The remaining cause is ambiguous box extent, so further gains require relabeling or task redefinition, not more training.
