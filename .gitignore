@@ -16,3 +16,4 @@ reports/quantization/
 __pycache__/
 *.pyc
 reports/ph_canals_audit/
+reports/batch_test/
