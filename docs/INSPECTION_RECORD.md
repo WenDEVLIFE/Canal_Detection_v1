@@ -36,7 +36,7 @@ the receiver, never rejected.
 |---|---|---|
 | `schema_version` | integer | currently `1` |
 | `id` | string | UUID v4, generated on device at capture; the idempotency key |
-| `worker_id` | string | admin-issued identifier |
+| `worker_id` | string | Firebase UID of the signed-in worker (see `docs/DESIGN.md` §7) |
 | `canal_id` | string | must exist in the admin's canal list; reject unknown ids |
 | `mode` | string enum | `damage` \| `waste` |
 | `captured_at` | string | ISO 8601 with offset, e.g. `2026-12-07T10:45:12+08:00` |
@@ -167,4 +167,6 @@ Rules:
    A free-text canal id makes per-canal history impossible.
 3. **Note vocabulary** — fixed dropdown labels, free text, or both. The admin has no photo
    and no AI, so the note is the only human context available.
-4. **Authentication** — how a worker device is enrolled and how it proves `worker_id`.
+4. **Authentication — resolved.** Firebase Auth, email + password for v1 (admin-provisioned,
+   no self-registration), phone OTP considered for v2. Roles live in custom claims, not in
+   client-writable fields. `worker_id` is the Firebase UID. Details in `docs/DESIGN.md` §7.
