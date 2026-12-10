@@ -1,9 +1,9 @@
 # Model Artifacts
 
 Deployable weights are **not** committed to this repository. `models/` is gitignored on
-purpose (`AGENTS.md`: keep generated weights out of Git). Artifacts are published as
-GitHub Release assets; this file is the tracked manifest that ties a repo commit to the
-exact binaries it was built with.
+purpose (`AGENTS.md`: keep generated weights out of Git). Artifacts are published on the
+**Hugging Face Hub**; this file is the tracked manifest that ties a repo commit to the exact
+binaries it was built with.
 
 Verify a downloaded artifact before use:
 
@@ -91,18 +91,31 @@ Preprocessing must match training: keep aspect ratio, pad to 640×640 with gray 
 BGR→RGB, divide by 255. Map boxes back by subtracting the padding and dividing by the
 scale factor.
 
-## 5. Publishing a release
+## 5. Publishing to the Hugging Face Hub
 
-Artifacts live in a Release, not in the commit history:
+Artifacts live on the Hub, not in the commit history. The staging folder
+`models/release/v0.1.0-models/` (gitignored) holds the 12 artifacts, `checksums.txt` and a
+model card `README.md` prepared for this purpose.
 
-1. Copy the files out of `models/` and rename the two checkpoints to
-   `damage_best.pt` / `waste_best.pt`.
-2. Create `checksums.txt` in the same format as section 3 (`sha256  filename`).
-3. Create a GitHub Release tagged e.g. `v0.1.0-models` and attach the 12 files plus
-   `checksums.txt`. Web UI works; so does `gh release create v0.1.0-models ./artifacts/*`.
+```bash
+# authenticate once (token from https://huggingface.co/settings/tokens)
+/home/administrator/tensorflow-env/bin/hf auth login
 
-Never `git add models/` — the directory is ignored deliberately. If a build needs the
-artifacts, download them from the Release by tag and verify the checksum.
+# upload; the repo is created automatically if it does not exist
+/home/administrator/tensorflow-env/bin/hf upload <username>/canalguard-ai \
+  models/release/v0.1.0-models . \
+  --commit-message "CanalGuard AI models v0.1.0"
+
+# to make it private instead
+/home/administrator/tensorflow-env/bin/hf upload <username>/canalguard-ai \
+  models/release/v0.1.0-models . --private
+```
+
+`README.md` in that folder becomes the model card. Upload the folder **contents**, not the
+folder itself, so the files land at the repo root (`hf upload <repo> <local_path> .`).
+
+Never `git add models/` — the directory is ignored deliberately. A build that needs the
+artifacts downloads them from the Hub and verifies `checksums.txt`.
 
 ## 6. Licensing and attribution
 

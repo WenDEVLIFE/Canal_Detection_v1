@@ -21,8 +21,9 @@ admin dashboard and on-site validation remain pending.
 All accuracy figures are from held-out **test** splits with `rect=False`, `conf=0.001`,
 `iou=0.7`. Do not compare them against numbers produced with a different harness.
 
-Weights are not committed. They are published as GitHub Release assets with SHA-256
-checksums — see [Model artifacts](docs/MODELS.md).
+Weights are not committed. They are published on the
+[Hugging Face Hub](https://huggingface.co/) with SHA-256 checksums — see
+[Model artifacts](docs/MODELS.md).
 
 ## What it does
 
