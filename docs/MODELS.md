@@ -97,18 +97,19 @@ Artifacts live on the Hub, not in the commit history. The staging folder
 `models/release/v0.1.0-models/` (gitignored) holds the 12 artifacts, `checksums.txt` and a
 model card `README.md` prepared for this purpose.
 
+Current repository: **`WenDEVLIFE/canalguard-ai`** (created private; flip to public when
+ready to publish).
+
 ```bash
 # authenticate once (token from https://huggingface.co/settings/tokens)
-/home/administrator/tensorflow-env/bin/hf auth login
+hf auth login
 
 # upload; the repo is created automatically if it does not exist
-/home/administrator/tensorflow-env/bin/hf upload <username>/canalguard-ai \
-  models/release/v0.1.0-models . \
+hf upload WenDEVLIFE/canalguard-ai models/release/v0.1.0-models . \
   --commit-message "CanalGuard AI models v0.1.0"
 
 # to make it private instead
-/home/administrator/tensorflow-env/bin/hf upload <username>/canalguard-ai \
-  models/release/v0.1.0-models . --private
+hf upload WenDEVLIFE/canalguard-ai models/release/v0.1.0-models . --private
 ```
 
 `README.md` in that folder becomes the model card. Upload the folder **contents**, not the
