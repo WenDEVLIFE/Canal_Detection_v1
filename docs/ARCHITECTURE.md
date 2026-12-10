@@ -5,7 +5,7 @@ The user chooses damage or waste scanning. Only that model runs and remains load
 
 ```mermaid
 flowchart TD
- A[Flutter camera or photo] --> B{Selected scan mode}
+ A[Jetpack Compose camera or photo] --> B{Selected scan mode}
  B -->|Damage| C[damage.tflite]
  B -->|Waste| D[waste.tflite]
  C --> E[Decode and filter detections]
@@ -27,7 +27,7 @@ Raw archive → audit → validated dataset → grouped split → pretrained YOL
 | `src/inference/` | Preprocessing, detection decoding and camera/image inference |
 | `src/optimization/` | ONNX/TFLite export and quantization experiments |
 | `src/assessment/` | Deterministic preliminary recommendation rules |
-| `mobile/` | Flutter UI, model lifecycle, local records and reporting |
+| `mobile/` | Android app: Compose UI, LiteRT model lifecycle, local records and reporting |
 
 ## Inference contract
 Each model has a manifest with model ID/version, verified class map, input shape, tensor layout/dtype, color order, normalization, letterboxing, output tensor schema, quantization scales and zero points, confidence threshold and NMS settings. Determine these from the actual export, not assumed YOLO layouts. Match training preprocessing, map boxes back to the original image and camera preview, and avoid double NMS if included in export.

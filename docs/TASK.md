@@ -45,7 +45,7 @@ Progress based on the developer's edited learning context; completion is self-re
 - [ ] Measure sizes, latency, memory, sustained performance and accuracy changes.
 - [ ] Package chosen model manifests and attribution.
 
-## Phase 6 — Flutter
+## Phase 6 — Android app (Jetpack Compose)
 - [ ] Create app and implement scan mode selection.
 - [ ] Implement single-model lifecycle and camera/photo inference.
 - [ ] Display detection overlays and confidence.

@@ -8,7 +8,7 @@ CanalGuard AI: A Computer Vision-Based Drainage Canal Damage Detection and Maint
 ## Objectives
 - Detect visible concrete cracks and spalling using a dedicated structural damage detector.
 - Detect floating garbage and aquatic vegetation using a separate waste detector.
-- Run only the selected detector on-device in Flutter.
+- Run only the selected detector on-device in the Android app (Jetpack Compose, Kotlin).
 - Provide preliminary cleaning, clearing or professional inspection recommendations.
 - Save inspection evidence and history locally; support GPS tagging and PDF reports.
 - Compare model quality, size, latency and memory before selecting deployment artifacts.
@@ -38,7 +38,7 @@ CanalGuard AI: A Computer Vision-Based Drainage Canal Damage Detection and Maint
 Offline inference; reproducible training; transparent uncertainty; responsive UI; bounded camera-frame processing; privacy-conscious location storage; maintainable code. Performance thresholds will be set after baseline benchmarking on representative phones, not assumed in advance.
 
 ## Stack
-Python 3.11, PyTorch, Ultralytics YOLO11n/s, OpenCV, NumPy, Pandas, Matplotlib, Seaborn, scikit-learn, Jupyter; ONNX and TensorFlow Lite/LiteRT for export experiments; Flutter, local SQLite, camera, GPS and PDF reporting for mobile. Training hardware: RTX 3060 12 GB, Ryzen 7 5700G, 64 GB RAM, WSL2 Ubuntu.
+Python 3.11, PyTorch, Ultralytics YOLO11n/s, OpenCV, NumPy, Pandas, Matplotlib, Seaborn, scikit-learn, Jupyter; ONNX and TensorFlow Lite/LiteRT for export experiments; Jetpack Compose (Kotlin), LiteRT, CameraX, Room and Firebase for the Android app; Next.js with Tailwind CSS for the admin dashboard. Training hardware: RTX 3060 12 GB, Ryzen 7 5700G, 64 GB RAM, WSL2 Ubuntu.
 
 ## Success criteria
 Both datasets audited; independent reproducible baselines and held-out evaluations recorded; exported models checked for numerical/detection parity; only one detector active in mobile mode; offline scanning and evidence saving demonstrated; limitations documented. No numerical accuracy claim until evaluated. No safety certification.
