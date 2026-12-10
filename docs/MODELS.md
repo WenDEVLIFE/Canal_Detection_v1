@@ -97,8 +97,9 @@ Artifacts live on the Hub, not in the commit history. The staging folder
 `models/release/v0.1.0-models/` (gitignored) holds the 12 artifacts, `checksums.txt` and a
 model card `README.md` prepared for this purpose.
 
-Current repository: **`WenDEVLIFE/canalguard-ai`** (created private; flip to public when
-ready to publish).
+Current repository: **`WenDEVLIFE/canalguard-ai`** — public, AGPL-3.0, 15 files
+(12 artifacts + model card + `checksums.txt` + Hub-generated `.gitattributes`). Uploads were
+verified by re-downloading two artifacts and comparing SHA-256 against `checksums.txt`.
 
 ```bash
 # authenticate once (token from https://huggingface.co/settings/tokens)
