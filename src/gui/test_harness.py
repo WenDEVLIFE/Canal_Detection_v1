@@ -72,6 +72,11 @@ IMAGE_EXTENSIONS = {
 
 CANVAS_BACKGROUND = (28, 28, 30)
 
+# A drag smaller than this on either axis is treated as a click, not a crop.
+MIN_CROP_SIZE = 32
+
+CROP_OUTLINE = "#ffd400"
+
 # Deterministic, high-contrast palette. A class name always maps to the same
 # colour through a CRC, so the legend stays stable across runs and sessions.
 CLASS_COLORS = (
@@ -141,6 +146,202 @@ def load_bgr_image(image_path):
         raise ValueError(f"Unable to decode image: {path}")
 
     return image
+
+
+# ============================================================
+# CROP REGION (ORIGINAL-IMAGE PIXELS)
+# ============================================================
+
+def order_corners(values):
+    """Return ``(x1, y1, x2, y2)`` in pixel ints with the top-left first.
+
+    A drag can start at any corner, so the corners are sorted here once
+    instead of every caller remembering which way the mouse moved.
+    """
+
+    x1, y1, x2, y2 = values
+
+    if x1 > x2:
+
+        x1, x2 = x2, x1
+
+    if y1 > y2:
+
+        y1, y2 = y2, y1
+
+    return (
+        int(round(float(x1))),
+        int(round(float(y1))),
+        int(round(float(x2))),
+        int(round(float(y2))),
+    )
+
+
+def parse_crop_spec(text):
+    """Parse a ``x1,y1,x2,y2`` command-line crop into a corner tuple."""
+
+    if text is None:
+
+        return None
+
+    parts = str(text).strip().replace(" ", "").split(",")
+
+    if len(parts) != 4:
+
+        raise ValueError(
+            "Crop must be four comma-separated integers: x1,y1,x2,y2"
+        )
+
+    try:
+
+        values = [float(part) for part in parts]
+
+    except (TypeError, ValueError):
+
+        raise ValueError(
+            f"Crop must be four integers in image pixels, got: {text}"
+        )
+
+    return order_corners(values)
+
+
+def clamp_crop(crop, image_width, image_height):
+    """Clip a crop to the frame; return None if it is smaller than 32x32.
+
+    Both axes use half-open pixel edges, so ``(0, 0, 32, 32)`` keeps exactly
+    32x32 pixels. A rectangle that collapses to nothing (a click) is dropped.
+    """
+
+    if crop is None:
+
+        return None
+
+    x1, y1, x2, y2 = order_corners(crop)
+
+    width = int(image_width)
+    height = int(image_height)
+
+    x1 = min(max(x1, 0), width)
+    y1 = min(max(y1, 0), height)
+    x2 = min(max(x2, 0), width)
+    y2 = min(max(y2, 0), height)
+
+    if x2 - x1 < MIN_CROP_SIZE or y2 - y1 < MIN_CROP_SIZE:
+
+        return None
+
+    return (x1, y1, x2, y2)
+
+
+def crop_frame(bgr_image, crop):
+    """Cut the selected region out of a BGR frame.
+
+    Returns ``(image, info)``. ``info`` is None when there is no usable crop,
+    so callers fall back to the untouched frame. The crop is always expressed
+    in original-image pixels and applied before detection.
+    """
+
+    height, width = bgr_image.shape[:2]
+
+    clamped = clamp_crop(crop, width, height)
+
+    if clamped is None:
+
+        return bgr_image, None
+
+    x1, y1, x2, y2 = clamped
+
+    # Column slicing breaks contiguity; the detector copies the buffer, so
+    # hand it a compact array instead of a strided view.
+    cropped = np.ascontiguousarray(bgr_image[y1:y2, x1:x2])
+
+    info = {
+        "x1": x1,
+        "y1": y1,
+        "x2": x2,
+        "y2": y2,
+        "width": x2 - x1,
+        "height": y2 - y1,
+        "image_width": width,
+        "image_height": height,
+    }
+
+    return cropped, info
+
+
+def rebase_detections(detections, crop_info):
+    """Shift crop-local boxes back into original-image pixels.
+
+    The detector reports coordinates relative to the cropped frame it was
+    given. Canvas overlays and the report both speak original-image pixels,
+    so the crop origin is added back here. Detections without a usable box are
+    passed through untouched.
+    """
+
+    if not crop_info:
+
+        return list(detections or [])
+
+    offset_x = crop_info["x1"]
+    offset_y = crop_info["y1"]
+
+    rebased = []
+
+    for detection in detections or []:
+
+        box = detection.get("bounding_box") or {}
+
+        try:
+
+            shifted = {
+                "x1": float(box["x1"]) + offset_x,
+                "y1": float(box["y1"]) + offset_y,
+                "x2": float(box["x2"]) + offset_x,
+                "y2": float(box["y2"]) + offset_y,
+            }
+
+        except (KeyError, TypeError, ValueError):
+
+            rebased.append(detection)
+
+            continue
+
+        copy = dict(detection)
+        copy["bounding_box"] = shifted
+
+        rebased.append(copy)
+
+    return rebased
+
+
+def run_cropped_inference(mode, bgr_image, crop=None, detector_cache=None):
+    """Crop first, then run the unchanged pipeline on the selected region.
+
+    Returns ``(result, crop_info)``. Detections are rebased to original-image
+    pixels and the reported frame size stays the source photo's, so the canvas
+    and the report share one coordinate space. The assessment itself still
+    sees exactly what the detector saw: the cropped frame.
+    """
+
+    cropped, crop_info = crop_frame(bgr_image, crop)
+
+    result = run_inference(mode, cropped, detector_cache)
+
+    if crop_info is None:
+
+        return result, None
+
+    response = result["response"]
+
+    response["detections"] = rebase_detections(
+        response.get("detections") or [],
+        crop_info,
+    )
+
+    response["image_width"] = crop_info["image_width"]
+    response["image_height"] = crop_info["image_height"]
+
+    return result, crop_info
 
 
 # ============================================================
@@ -231,7 +432,7 @@ def _format_ratio(ratio):
     return f"{value * 100:.2f}%  ({value:.4f})"
 
 
-def format_results(result, image_name):
+def format_results(result, image_name, crop_info=None):
     """Build the read-only report shown in the panel and printed headlessly."""
 
     response = result["response"]
@@ -251,6 +452,25 @@ def format_results(result, image_name):
         f"{'PIXEL SIZE':<22}"
         f"{response.get('image_width')} x {response.get('image_height')}"
     )
+
+    if crop_info:
+
+        frame_area = (
+            float(crop_info["image_width"])
+            * float(crop_info["image_height"])
+        )
+
+        crop_area = float(crop_info["width"]) * float(crop_info["height"])
+
+        share = (crop_area / frame_area) if frame_area else 0.0
+
+        lines.append(
+            f"{'CROP':<22}"
+            f"{crop_info['width']} x {crop_info['height']} from "
+            f"({crop_info['x1']}, {crop_info['y1']})  "
+            f"{share * 100:.2f}% of frame"
+        )
+
     lines.append(
         f"{'TOTAL DETECTIONS':<22}"
         f"{response.get('total_detections', len(detections))}"
@@ -384,6 +604,65 @@ def color_for_class(class_name):
     return CLASS_COLORS[index]
 
 
+def fit_image_to_canvas(
+    image_width,
+    image_height,
+    canvas_width,
+    canvas_height,
+):
+    """Return the letterbox geometry used for both drawing and hit-testing.
+
+    ``scale_x`` and ``scale_y`` differ only inside rounding, matching the
+    exact resize the annotated frame goes through, so a canvas point maps back
+    to the pixel the user actually sees under the cursor.
+    """
+
+    canvas_width = max(int(canvas_width), 1)
+    canvas_height = max(int(canvas_height), 1)
+
+    scale = min(
+        canvas_width / image_width,
+        canvas_height / image_height,
+    )
+
+    draw_width = max(1, int(round(image_width * scale)))
+    draw_height = max(1, int(round(image_height * scale)))
+
+    return {
+        "canvas_width": canvas_width,
+        "canvas_height": canvas_height,
+        "image_width": image_width,
+        "image_height": image_height,
+        "draw_width": draw_width,
+        "draw_height": draw_height,
+        "offset_x": (canvas_width - draw_width) // 2,
+        "offset_y": (canvas_height - draw_height) // 2,
+        "scale_x": draw_width / image_width,
+        "scale_y": draw_height / image_height,
+    }
+
+
+def canvas_to_image(canvas_x, canvas_y, geometry):
+    """Map a canvas point to original-image pixels, clamped to the photo."""
+
+    image_x = (canvas_x - geometry["offset_x"]) / geometry["scale_x"]
+    image_y = (canvas_y - geometry["offset_y"]) / geometry["scale_y"]
+
+    image_x = min(max(image_x, 0.0), float(geometry["image_width"]))
+    image_y = min(max(image_y, 0.0), float(geometry["image_height"]))
+
+    return image_x, image_y
+
+
+def image_to_canvas(image_x, image_y, geometry):
+    """Map original-image pixels to canvas points."""
+
+    canvas_x = geometry["offset_x"] + image_x * geometry["scale_x"]
+    canvas_y = geometry["offset_y"] + image_y * geometry["scale_y"]
+
+    return canvas_x, canvas_y
+
+
 def render_annotated_image(
     bgr_image,
     detections,
@@ -404,9 +683,6 @@ def render_annotated_image(
     ImageDraw = gui.ImageDraw
     ImageFont = gui.ImageFont
 
-    canvas_width = max(int(canvas_width), 1)
-    canvas_height = max(int(canvas_height), 1)
-
     # BGR -> RGB without pulling in cv2 just for a channel swap.
     rgb = np.ascontiguousarray(bgr_image[:, :, ::-1])
 
@@ -414,16 +690,21 @@ def render_annotated_image(
 
     image_width, image_height = source.size
 
-    scale = min(
-        canvas_width / image_width,
-        canvas_height / image_height,
+    geometry = fit_image_to_canvas(
+        image_width,
+        image_height,
+        canvas_width,
+        canvas_height,
     )
 
-    draw_width = max(1, int(round(image_width * scale)))
-    draw_height = max(1, int(round(image_height * scale)))
-
-    offset_x = (canvas_width - draw_width) // 2
-    offset_y = (canvas_height - draw_height) // 2
+    canvas_width = geometry["canvas_width"]
+    canvas_height = geometry["canvas_height"]
+    draw_width = geometry["draw_width"]
+    draw_height = geometry["draw_height"]
+    offset_x = geometry["offset_x"]
+    offset_y = geometry["offset_y"]
+    scale_x = geometry["scale_x"]
+    scale_y = geometry["scale_y"]
 
     resized = source.resize(
         (draw_width, draw_height),
@@ -432,9 +713,6 @@ def render_annotated_image(
 
     frame = Image.new("RGB", (canvas_width, canvas_height), CANVAS_BACKGROUND)
     frame.paste(resized, (offset_x, offset_y))
-
-    scale_x = draw_width / image_width
-    scale_y = draw_height / image_height
 
     draw = ImageDraw.Draw(frame)
     font = ImageFont.load_default()
@@ -555,6 +833,12 @@ class CanalGuardHarness:
 
         self.canvas_photo = None
 
+        # Crop selection lives in ORIGINAL-image pixels, never canvas pixels.
+        self.crop_rect = None
+        self.drag_start = None
+        self.drag_rect_id = None
+        self.crop_rect_id = None
+
         self.mode_buttons = []
 
         self._build_window()
@@ -618,13 +902,21 @@ class CanalGuardHarness:
 
         self.random_button.grid(row=0, column=4, padx=(0, 6))
 
+        self.clear_crop_button = ttk.Button(
+            toolbar,
+            text="Clear crop",
+            command=self.clear_crop,
+        )
+
+        self.clear_crop_button.grid(row=0, column=5, padx=(0, 6))
+
         self.run_button = ttk.Button(
             toolbar,
             text="Run",
             command=self.run_inference_clicked,
         )
 
-        self.run_button.grid(row=0, column=5, padx=(6, 0))
+        self.run_button.grid(row=0, column=6, padx=(6, 0))
 
         # ---------------- main area ----------------
 
@@ -648,6 +940,13 @@ class CanalGuardHarness:
 
         self.canvas.grid(row=0, column=0, sticky="nsew")
         self.canvas.bind("<Configure>", self._on_canvas_configure)
+        self.canvas.bind("<ButtonPress-1>", self._on_crop_start)
+        self.canvas.bind("<B1-Motion>", self._on_crop_drag)
+        self.canvas.bind("<ButtonRelease-1>", self._on_crop_end)
+        self.canvas.bind("<ButtonPress-3>", self._on_crop_clear_event)
+        self.canvas.bind("<Button-2>", self._on_crop_clear_event)
+
+        self.root.bind("<Escape>", self._on_crop_clear_event)
 
         panel_frame = ttk.Frame(main)
         panel_frame.grid(row=0, column=1, sticky="nsew")
@@ -794,6 +1093,7 @@ class CanalGuardHarness:
         for widget in (
             self.open_button,
             self.run_button,
+            self.clear_crop_button,
             *self.mode_buttons,
         ):
 
@@ -836,6 +1136,10 @@ class CanalGuardHarness:
         self.current_image_path = Path(image_path)
         self.current_bgr = image
         self.current_detections = []
+
+        # A new photo means a new coordinate space: never carry a crop over.
+        self.crop_rect = None
+        self.drag_start = None
 
         self._render_canvas()
 
@@ -905,6 +1209,8 @@ class CanalGuardHarness:
 
             self.canvas.delete("all")
             self.canvas_photo = None
+            self.crop_rect_id = None
+            self.drag_rect_id = None
 
             return
 
@@ -933,12 +1239,17 @@ class CanalGuardHarness:
 
         self.canvas.delete("all")
 
+        self.crop_rect_id = None
+        self.drag_rect_id = None
+
         self.canvas.create_image(
             width // 2,
             height // 2,
             image=self.canvas_photo,
             anchor="center",
         )
+
+        self._draw_crop_overlay()
 
     def _render_after_pending(self):
 
@@ -971,6 +1282,229 @@ class CanalGuardHarness:
         self.resize_job = None
 
         self._render_canvas()
+
+    # --------------------------------------------------------
+    # CROP SELECTION
+    # --------------------------------------------------------
+
+    def _canvas_geometry(self):
+        """Return the current letterbox geometry, or None before first paint."""
+
+        if self.current_bgr is None:
+
+            return None
+
+        width = self.canvas.winfo_width()
+        height = self.canvas.winfo_height()
+
+        if width <= 1 or height <= 1:
+
+            return None
+
+        image_height, image_width = self.current_bgr.shape[:2]
+
+        return fit_image_to_canvas(
+            image_width,
+            image_height,
+            width,
+            height,
+        )
+
+    def _point_on_image(self, x, y, geometry):
+        """True when a canvas point falls inside the photo, not the letterbox."""
+
+        left = geometry["offset_x"]
+        top = geometry["offset_y"]
+        right = left + geometry["draw_width"]
+        bottom = top + geometry["draw_height"]
+
+        return left <= x <= right and top <= y <= bottom
+
+    def _clamp_canvas_point(self, point, geometry):
+        """Keep a drag point on the photo so the crop cannot leave the frame."""
+
+        x = min(
+            max(point[0], geometry["offset_x"]),
+            geometry["offset_x"] + geometry["draw_width"],
+        )
+        y = min(
+            max(point[1], geometry["offset_y"]),
+            geometry["offset_y"] + geometry["draw_height"],
+        )
+
+        return x, y
+
+    def _on_crop_start(self, event):
+        """Begin a rubber-band selection with the left button."""
+
+        if self.running:
+
+            return
+
+        if self.crop_rect is not None:
+
+            self._delete_item(self.crop_rect_id)
+            self.crop_rect_id = None
+
+        geometry = self._canvas_geometry()
+
+        if geometry is None or not self._point_on_image(event.x, event.y, geometry):
+
+            return
+
+        self.drag_start = (event.x, event.y)
+
+    def _on_crop_drag(self, event):
+        """Update the dashed outline while the mouse is still down."""
+
+        if self.drag_start is None:
+
+            return
+
+        geometry = self._canvas_geometry()
+
+        if geometry is None:
+
+            return
+
+        x1, y1 = self._clamp_canvas_point(self.drag_start, geometry)
+        x2, y2 = self._clamp_canvas_point((event.x, event.y), geometry)
+
+        if self.drag_rect_id is None:
+
+            self.drag_rect_id = self.canvas.create_rectangle(
+                x1,
+                y1,
+                x2,
+                y2,
+                outline=CROP_OUTLINE,
+                width=2,
+                dash=(4, 3),
+            )
+
+        else:
+
+            self.canvas.coords(self.drag_rect_id, x1, y1, x2, y2)
+
+    def _on_crop_end(self, event):
+        """Commit the drag as a crop, or ignore it when it is just a click."""
+
+        if self.drag_start is None:
+
+            return
+
+        start = self.drag_start
+        self.drag_start = None
+
+        self._delete_item(self.drag_rect_id)
+        self.drag_rect_id = None
+
+        geometry = self._canvas_geometry()
+
+        if geometry is None:
+
+            return
+
+        start = self._clamp_canvas_point(start, geometry)
+        end = self._clamp_canvas_point((event.x, event.y), geometry)
+
+        x1, y1 = canvas_to_image(start[0], start[1], geometry)
+        x2, y2 = canvas_to_image(end[0], end[1], geometry)
+
+        selected = clamp_crop(
+            (x1, y1, x2, y2),
+            geometry["image_width"],
+            geometry["image_height"],
+        )
+
+        if selected is None:
+
+            self.message_var.set(
+                f"Selection too small (minimum {MIN_CROP_SIZE} x "
+                f"{MIN_CROP_SIZE} px); crop unchanged."
+            )
+
+            # The press hid the old outline; put it back because the crop is
+            # still active for the next Run.
+            self._draw_crop_overlay()
+
+            return
+
+        self.crop_rect = selected
+
+        self._draw_crop_overlay()
+
+        self.message_var.set(
+            f"Crop {selected[2] - selected[0]} x {selected[3] - selected[1]} "
+            f"at ({selected[0]}, {selected[1]}). Press Run to analyse it."
+        )
+
+    def _on_crop_clear_event(self, event=None):
+        """Right-click, middle-click or Escape clears the selection."""
+
+        self.clear_crop()
+
+    def clear_crop(self):
+        """Remove the selection and go back to full-frame analysis."""
+
+        self.crop_rect = None
+        self.drag_start = None
+
+        self._delete_item(self.drag_rect_id)
+        self.drag_rect_id = None
+
+        self._delete_item(self.crop_rect_id)
+        self.crop_rect_id = None
+
+        if self.current_bgr is not None:
+
+            self.message_var.set(
+                "Crop cleared; Run analyses the full frame."
+            )
+
+    def _delete_item(self, item_id):
+        """Delete a canvas item if it still exists (resize wipes them)."""
+
+        if item_id is None:
+
+            return
+
+        try:
+
+            self.canvas.delete(item_id)
+
+        except Exception:
+
+            pass
+
+    def _draw_crop_overlay(self):
+        """Redraw the committed crop rectangle in canvas space."""
+
+        self._delete_item(self.crop_rect_id)
+        self.crop_rect_id = None
+
+        if self.crop_rect is None:
+
+            return
+
+        geometry = self._canvas_geometry()
+
+        if geometry is None:
+
+            return
+
+        x1, y1 = image_to_canvas(self.crop_rect[0], self.crop_rect[1], geometry)
+        x2, y2 = image_to_canvas(self.crop_rect[2], self.crop_rect[3], geometry)
+
+        self.crop_rect_id = self.canvas.create_rectangle(
+            x1,
+            y1,
+            x2,
+            y2,
+            outline=CROP_OUTLINE,
+            width=2,
+            dash=(6, 4),
+        )
 
     # --------------------------------------------------------
     # INFERENCE
@@ -1009,20 +1543,25 @@ class CanalGuardHarness:
 
         worker = threading.Thread(
             target=self._worker,
-            args=(mode, str(self.current_image_path)),
+            args=(mode, str(self.current_image_path), self.crop_rect),
             daemon=True,
         )
 
         worker.start()
 
-    def _worker(self, mode, image_path):
+    def _worker(self, mode, image_path, crop=None):
         """Runs OFF the Tk thread. Results are marshalled back via ``after``."""
 
         try:
 
             image = load_bgr_image(image_path)
 
-            result = run_inference(mode, image, self.detector_cache)
+            result, crop_info = run_cropped_inference(
+                mode,
+                image,
+                crop,
+                self.detector_cache,
+            )
 
         except Exception:
 
@@ -1039,9 +1578,10 @@ class CanalGuardHarness:
             image_path,
             image,
             result,
+            crop_info,
         )
 
-    def _on_success(self, mode, image_path, image, result):
+    def _on_success(self, mode, image_path, image, result, crop_info=None):
 
         self.running = False
         self.loading_mode = None
@@ -1052,7 +1592,9 @@ class CanalGuardHarness:
 
         self._render_canvas()
 
-        self._set_results(format_results(result, Path(image_path).name))
+        self._set_results(
+            format_results(result, Path(image_path).name, crop_info)
+        )
 
         self.run_button.configure(text="Run")
 
@@ -1194,7 +1736,7 @@ def launch_gui(mode="damage", auto_close_ms=None):
     return 0
 
 
-def headless_main(mode, image_path=None):
+def headless_main(mode, image_path=None, crop=None):
     """Run the full pipeline without a window and print the report."""
 
     if image_path is None:
@@ -1223,9 +1765,30 @@ def headless_main(mode, image_path=None):
 
         return 1
 
+    crop_rect = None
+
+    if crop is not None:
+
+        height, width = image.shape[:2]
+
+        crop_rect = clamp_crop(crop, width, height)
+
+        if crop_rect is None:
+
+            print(
+                f"Crop {tuple(int(value) for value in crop)} is smaller than "
+                f"{MIN_CROP_SIZE}x{MIN_CROP_SIZE} or outside the "
+                f"{width}x{height} frame; analysing the full image.",
+                file=sys.stderr,
+            )
+
     try:
 
-        result = run_inference(mode, image)
+        result, crop_info = run_cropped_inference(
+            mode,
+            image,
+            crop_rect,
+        )
 
     except Exception:
 
@@ -1233,7 +1796,7 @@ def headless_main(mode, image_path=None):
 
         return 1
 
-    print(format_results(result, path.name))
+    print(format_results(result, path.name, crop_info))
 
     return 0
 
@@ -1274,11 +1837,34 @@ def main(argv=None):
         help="Open the window, render a sample image, close after 1.5 s.",
     )
 
+    parser.add_argument(
+        "--crop",
+        default=None,
+        metavar="X1,Y1,X2,Y2",
+        help=(
+            "Crop rectangle in ORIGINAL image pixels, applied before "
+            "detection. Smallest accepted selection is "
+            f"{MIN_CROP_SIZE}x{MIN_CROP_SIZE} px."
+        ),
+    )
+
     args = parser.parse_args(argv)
+
+    crop = None
+
+    if args.crop:
+
+        try:
+
+            crop = parse_crop_spec(args.crop)
+
+        except ValueError as exc:
+
+            parser.error(str(exc))
 
     if args.headless:
 
-        return headless_main(args.mode, args.image)
+        return headless_main(args.mode, args.image, crop)
 
     if args.self_test:
 
