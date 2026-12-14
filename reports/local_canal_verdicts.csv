@@ -1,19 +1,37 @@
-file,verdict,note
-IMG_0769.jpg,,
-IMG_0770.jpg,,
-IMG_0771.jpg,,
-IMG_0772.jpg,,
-IMG_0773.jpg,,
-IMG_0774.jpg,,
-IMG_0775.jpg,,
-IMG_0776.jpg,,
-IMG_0777.jpg,,
-IMG_0778.jpg,,
-IMG_0779.jpg,,
-IMG_0780.jpg,,
-IMG_0784.jpg,,
-IMG_0785.jpg,,
-IMG_0786.jpg,,
-IMG_0787.jpg,,
-IMG_0788.jpg,,
-IMG_0789.jpg,,
+mode,file,verdict,note
+damage,IMG_0769.jpg,false,boxes sit on grass and the canal edge; no defect marked
+damage,IMG_0770.jpg,false,boxes on grass and the water margin; surface looks intact
+damage,IMG_0771.jpg,false,box covers the paved walkway and kerb; not a defect
+damage,IMG_0772.jpg,false,boxes on vegetation and the water surface
+damage,IMG_0773.jpg,false,boxes on water and vegetation; reflections
+damage,IMG_0774.jpg,false,single box spans the canal surface and street; 82% coverage of the whole surface
+damage,IMG_0775.jpg,false,box on the channel wall and water; staining but no defect marked
+damage,IMG_0776.jpg,false,boxes on the water surface and the brick wall
+damage,IMG_0777.jpg,false,boxes on water and vegetation
+damage,IMG_0778.jpg,false,one box covers 68% of the frame; the surface is boxed, not a defect
+damage,IMG_0779.jpg,false,19 boxes over water reflections and grass
+damage,IMG_0780.jpg,uncertain,boxes on the wall and water; a long dark line on the right wall may be a joint or a crack and cannot be settled at this scale
+damage,IMG_0784.jpg,uncertain,wide-frame boxes span the culvert mouth and grass; a tight crop of the headwall did show a crack the wide frame did not single out
+damage,IMG_0785.jpg,false,box on the water surface
+damage,IMG_0786.jpg,false,boxes on vegetation and water
+damage,IMG_0787.jpg,false,boxes on grass bank rocks and floating debris
+damage,IMG_0788.jpg,false,boxes on water and wall
+damage,IMG_0789.jpg,false,boxes on the trash-filled culvert; that is waste, not concrete damage
+waste,IMG_0769.jpg,false,visible debris at the culvert mouth and a red plastic item in the water; nothing detected
+waste,IMG_0770.jpg,uncertain,0.4% box; cannot confirm it sits on trash at this scale
+waste,IMG_0771.jpg,uncertain,no detection; some small debris may be present in the water
+waste,IMG_0772.jpg,uncertain,no detection; debris possible in the murky water
+waste,IMG_0773.jpg,uncertain,no detection; vegetation and a possible blue plastic item in the water
+waste,IMG_0774.jpg,correct,no trash visible in the frame; vegetation and a pipe only
+waste,IMG_0775.jpg,false,box on the end of the submerged blue pipe
+waste,IMG_0776.jpg,false,box on vegetation at the bank
+waste,IMG_0777.jpg,uncertain,0.6% boxes; target not confirmable at this scale
+waste,IMG_0778.jpg,correct,box on a pink plastic item inside the debris pile
+waste,IMG_0779.jpg,false,clear plastic debris in the water and nothing detected
+waste,IMG_0780.jpg,correct,four boxes each on a blue plastic bag in the dry channel
+waste,IMG_0784.jpg,false,boxes on water ripples below the culvert
+waste,IMG_0785.jpg,correct,no trash visible in the frame
+waste,IMG_0786.jpg,uncertain,boxes on floating clumps that may be vegetation or plastic film
+waste,IMG_0787.jpg,correct,boxes on floating debris clumps in the water
+waste,IMG_0788.jpg,false,single box on a floating leaf
+waste,IMG_0789.jpg,correct,boxes on items in the trash-choked culvert; much more trash is present than was boxed

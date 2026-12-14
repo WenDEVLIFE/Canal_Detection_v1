@@ -131,7 +131,7 @@ def read_summary(path: Path) -> list[Row]:
     if missing:
         raise ReportError(f"{path}: missing column(s) {missing}")
     rows: list[Row] = []
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     for lineno, raw in enumerate(reader, start=2):
         try:
             row = Row(
@@ -162,28 +162,39 @@ def read_summary(path: Path) -> list[Row]:
     return rows
 
 
-def load_verdicts(path: Path) -> dict[str, tuple[str, str]]:
-    """Read the optional human verdict file: `file,verdict[,note]`."""
+def load_verdicts(path: Path) -> dict[tuple[str, str], tuple[str, str]]:
+    """Read the human verdict file, keyed by (mode, file).
+
+    The key must include the mode: the same photo appears in every scanning mode,
+    and a clean verdict for damage says nothing about whether the waste mode found
+    trash in it.
+    """
     if not path.is_file():
         return {}
-    verdicts: dict[str, tuple[str, str]] = {}
+    verdicts: dict[tuple[str, str], tuple[str, str]] = {}
     reader = csv.DictReader(io.StringIO(_read_text(path)))
-    if "file" not in (reader.fieldnames or []) or "verdict" not in (reader.fieldnames or []):
-        raise ReportError(f"{path}: needs at least 'file' and 'verdict' columns")
+    fields = reader.fieldnames or []
+    if not {"mode", "file", "verdict"} <= set(fields):
+        raise ReportError(f"{path}: needs at least 'mode', 'file' and 'verdict' columns")
     for lineno, raw in enumerate(reader, start=2):
+        mode = (raw.get("mode") or "").strip()
         name = (raw.get("file") or "").strip()
         verdict = (raw.get("verdict") or "").strip().lower()
         note = (raw.get("note") or "").strip()
-        if not name:
-            continue
         if not verdict:
             # An unfilled template row is simply not reviewed yet.
             continue
+        if not mode or not name:
+            raise ReportError(
+                f"{path}:{lineno}: a verdict needs both 'mode' and 'file'; "
+                f"got mode={mode!r} file={name!r}. Dropping it silently would mark the photo "
+                "as unreviewed without saying so."
+            )
         if verdict not in VERDICTS:
             raise ReportError(
                 f"{path}:{lineno}: verdict {verdict!r} is not one of {list(VERDICTS)}"
             )
-        verdicts[name] = (verdict, note)
+        verdicts[(mode, name)] = (verdict, note)
     return verdicts
 
 
@@ -191,16 +202,17 @@ def write_verdict_template(results: list[ModeResult], path: Path) -> None:
     """Write a fill-in verdicts sheet listing every photo, once."""
     if path.exists():
         raise ReportError(f"{path} already exists; fill it rather than regenerating it")
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["file", "verdict", "note"])
+        writer.writerow(["mode", "file", "verdict", "note"])
         for result in results:
             for row in result.rows:
-                if row.file in seen:
+                key = (result.mode, row.file)
+                if key in seen:
                     continue
-                seen.add(row.file)
-                writer.writerow([row.file, "", ""])
+                seen.add(key)
+                writer.writerow([result.mode, row.file, "", ""])
     print(f"wrote {path} ({len(seen)} rows) - fill 'verdict' with correct, false or uncertain")
 
 
@@ -217,7 +229,7 @@ def collect(batch_root: Path, verdicts_path: Path) -> list[ModeResult]:
         mode = summary.parent.name
         rows = read_summary(summary)
         for row in rows:
-            row.verdict, row.note = verdicts.get(row.file, (UNREVIEWED, ""))
+            row.verdict, row.note = verdicts.get((mode, row.file), (UNREVIEWED, ""))
         results.append(ModeResult(mode=mode, source=summary, rows=rows))
     if not results:
         raise ReportError(f"no */summary.csv found under {batch_root}")
@@ -233,7 +245,8 @@ def collect(batch_root: Path, verdicts_path: Path) -> list[ModeResult]:
             "run most likely did not finish; a report built without those modes would read as a "
             "complete run."
         )
-    unknown = sorted(set(verdicts) - {row.file for result in results for row in result.rows})
+    pairs = {(result.mode, row.file) for result in results for row in result.rows}
+    unknown = sorted(set(verdicts) - pairs)
     if unknown:
         raise ReportError(
             f"{verdicts_path}: verdict names that appear in no summary: {unknown}. "
@@ -267,7 +280,7 @@ def _pct(value: float) -> str:
     return f"{value * 100:.2f}%"
 
 
-def _facts(result: ModeResult) -> list[str]:
+def _facts(result: ModeResult, verdict_source: str = "") -> list[str]:
     """Return the sentences this data can support, and no others."""
     detected = result.detected
     lines = [
@@ -304,12 +317,14 @@ def _facts(result: ModeResult) -> list[str]:
     if reviewed:
         tally = {verdict: sum(1 for row in reviewed if row.verdict == verdict) for verdict in VERDICTS}
         lines.append(
-            f"- Hand verdicts: {tally['correct']} correct, {tally['false']} false, "
-            f"{tally['uncertain']} uncertain ({len(reviewed)} of {len(result.rows)} photos reviewed)"
+            f"- Verdicts: {tally['correct']} correct, {tally['false']} false, "
+            f"{tally['uncertain']} uncertain ({len(reviewed)} of {len(result.rows)} photos "
+            "reviewed"
+            + ("; the source is named at the top of this document)" if verdict_source else ")")
         )
     else:
         lines.append(
-            "- Hand verdicts: none recorded. The detection counts above are not "
+            "- Verdicts: none recorded. The detection counts above are not "
             "correctness: without a verdict per photo this report makes no accuracy claim."
         )
     return lines
@@ -390,8 +405,18 @@ def _table(result: ModeResult) -> list[str]:
     return lines
 
 
-def build_report(results: list[ModeResult], verdicts_path: Path, verdicts_input: Path) -> str:
-    """Render the whole markdown document."""
+def build_report(
+    results: list[ModeResult],
+    verdicts_path: Path,
+    verdicts_input: Path,
+    verdict_source: str = "",
+) -> str:
+    """Render the whole markdown document.
+
+    ``verdict_source`` names who assigned the verdicts. It is printed rather than
+    assumed, because a verdict sheet filled by a script or by someone who never
+    saw the photo is not the same evidence as a field reviewer's.
+    """
     photo_count = len({row.file for result in results for row in result.rows})
     lines = [
         "# Local canal generalisation — Davao City field photos",
@@ -402,8 +427,9 @@ def build_report(results: list[ModeResult], verdicts_path: Path, verdicts_input:
         "on its own; regenerate only when the batch is re-run.",
         "",
         f"- Batch root: `{_relative(results[0].source.parent.parent)}`",
-        f"- Hand verdicts: `{_relative(verdicts_path)}`"
+        f"- Verdict sheet: `{_relative(verdicts_path)}`"
         + ("" if verdicts_input.is_file() else " (absent — no verdicts recorded)"),
+        f"- Verdict source: {verdict_source or '**not recorded** — provenance of the verdicts is unknown'}",
         f"- Photos in this report: {photo_count}",
         "- Provenance of the claim that these photos are held out: they appear in no dataset",
         "  manifest in this repository (`datasets/processed/*/manifest.csv` covers only the",
@@ -418,9 +444,9 @@ def build_report(results: list[ModeResult], verdicts_path: Path, verdicts_input:
         "",
         "**Cannot:** precision, recall, accuracy or any correctness percentage. Those require",
         "ground-truth annotations for these photos, which do not exist. The photos are not known",
-        "to be clean or affected; the hand verdicts record only what a person judged by eye. A",
-        "count of verdicts is not a rate — a handful of photos is a sample of behaviour, not a",
-        "benchmark.",
+        "to be clean or affected; the verdicts record a reviewer's judgement from the annotated",
+        "output, and who made that judgement is stated above. A count of verdicts is not a rate —",
+        "a handful of photos is a sample of behaviour, not a benchmark.",
         "",
         "**Also not claimed:** that `severity` is damage severity. `src/assessment/severity.py`",
         f"bands the coverage ratio: below {MINOR_MAX_RATIO:.2f} minor, up to "
@@ -440,17 +466,25 @@ def build_report(results: list[ModeResult], verdicts_path: Path, verdicts_input:
             "### Findings",
             "",
         ]
-        lines += _facts(result)
+        lines += _facts(result, verdict_source)
         lines += ["", "### Per photo", ""]
         lines += _table(result)
         anomalies = _anomalies(result)
         lines += ["", "### Labelling observations", ""]
         lines += anomalies or ["- None."]
         lines += [""]
+    unreviewed = [
+        row.file for result in results for row in result.rows if row.verdict == UNREVIEWED
+    ]
+    lines += ["## Next step", ""]
+    if unreviewed:
+        lines += [
+            f"{len(unreviewed)} photo(s) still carry no verdict. Fill them in the verdict file",
+            "and re-run this script; until then the verdict tallies describe only the photos",
+            "that were reviewed.",
+            "",
+        ]
     lines += [
-        "## Next step",
-        "",
-        "Fill the verdict column in the verdict file for every photo, then re-run this script.",
         "Re-run the batch with the crop selection enabled as well, and record it as a separate",
         "mode: the difference between the uncropped and cropped columns is the domain-gap",
         "measurement, and it is the finding worth carrying into the app's wording.",
@@ -466,6 +500,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--batch-root", type=Path, default=DEFAULT_BATCH_ROOT)
     parser.add_argument("--verdicts", type=Path, default=DEFAULT_VERDICTS)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--verdict-source",
+        default="",
+        help="who assigned the verdicts, printed in the report (e.g. 'field review by J. Cruz')",
+    )
     parser.add_argument("--stdout", action="store_true", help="print the report instead of writing it")
     parser.add_argument(
         "--emit-verdict-template",
@@ -479,7 +518,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.emit_verdict_template:
             write_verdict_template(results, args.verdicts)
             return 0
-        report = build_report(results, args.verdicts, args.verdicts)
+        report = build_report(results, args.verdicts, args.verdicts, args.verdict_source)
     except ReportError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

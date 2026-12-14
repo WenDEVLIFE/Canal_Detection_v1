@@ -6,7 +6,8 @@ machine-local and not committed. The numbers are reproduced here so the document
 on its own; regenerate only when the batch is re-run.
 
 - Batch root: `reports/batch_test`
-- Hand verdicts: `reports/local_canal_verdicts.csv`
+- Verdict sheet: `reports/local_canal_verdicts.csv`
+- Verdict source: visual review of the annotated batch outputs by the AI agent (not the field surveyor)
 - Photos in this report: 18
 - Provenance of the claim that these photos are held out: they appear in no dataset
   manifest in this repository (`datasets/processed/*/manifest.csv` covers only the
@@ -21,9 +22,9 @@ photo — that is, how much of the frame the boxes cover between them.
 
 **Cannot:** precision, recall, accuracy or any correctness percentage. Those require
 ground-truth annotations for these photos, which do not exist. The photos are not known
-to be clean or affected; the hand verdicts record only what a person judged by eye. A
-count of verdicts is not a rate — a handful of photos is a sample of behaviour, not a
-benchmark.
+to be clean or affected; the verdicts record a reviewer's judgement from the annotated
+output, and who made that judgement is stated above. A count of verdicts is not a rate —
+a handful of photos is a sample of behaviour, not a benchmark.
 
 **Also not claimed:** that `severity` is damage severity. `src/assessment/severity.py`
 bands the coverage ratio: below 0.15 minor, up to 0.40 moderate, above that severe — but the band is only named when
@@ -44,30 +45,30 @@ Source: `reports/batch_test/damage/summary.csv`
 - Total box coverage of the frame, over those same 18 photo(s): 7.17% to 81.96%. The 0 photo(s) with no detection have coverage 0 and are excluded from that range, as the table shows.
 - Largest total coverage on one photo: 81.96% (IMG_0774.jpg, 3 detection(s) combined)
 - **Every photo in this set returned a detection.** Within these 18 photos the model did not separate affected from unaffected surfaces, so a positive result here carries no triage value. That is a statement about this sample, not a measured false-positive rate.
-- Hand verdicts: none recorded. The detection counts above are not correctness: without a verdict per photo this report makes no accuracy claim.
+- Verdicts: 0 correct, 16 false, 2 uncertain (18 of 18 photos reviewed; the source is named at the top of this document)
 
 ### Per photo
 
 | photo | detections | top conf | coverage | status | severity | verdict | note |
 |---|---:|---:|---:|---|---|---|---|
-| IMG_0769.jpg | 2 | 0.613 | 0.0801 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0770.jpg | 2 | 0.857 | 0.6578 | POSSIBLE_DAMAGE_DETECTED | severe | *not reviewed* |  |
-| IMG_0771.jpg | 1 | 0.775 | 0.6364 | POSSIBLE_DAMAGE_DETECTED | severe | *not reviewed* |  |
-| IMG_0772.jpg | 3 | 0.906 | 0.5644 | POSSIBLE_DAMAGE_DETECTED | severe | *not reviewed* |  |
-| IMG_0773.jpg | 10 | 0.691 | 0.5471 | POSSIBLE_DAMAGE_DETECTED | severe | *not reviewed* |  |
-| IMG_0774.jpg | 3 | 0.710 | 0.8196 | POSSIBLE_DAMAGE_DETECTED | severe | *not reviewed* |  |
-| IMG_0775.jpg | 5 | 0.816 | 0.5217 | POSSIBLE_DAMAGE_DETECTED | severe | *not reviewed* |  |
-| IMG_0776.jpg | 8 | 0.668 | 0.1477 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0777.jpg | 8 | 0.647 | 0.0717 | POSSIBLE_DAMAGE_DETECTED | minor | *not reviewed* |  |
-| IMG_0778.jpg | 1 | 0.731 | 0.6753 | POSSIBLE_DAMAGE_DETECTED | severe | *not reviewed* |  |
-| IMG_0779.jpg | 19 | 0.752 | 0.1719 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0780.jpg | 2 | 0.415 | 0.1843 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0784.jpg | 4 | 0.429 | 0.3697 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0785.jpg | 1 | 0.783 | 0.1345 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0786.jpg | 2 | 0.875 | 0.1170 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0787.jpg | 3 | 0.875 | 0.1598 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0788.jpg | 5 | 0.502 | 0.2187 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
-| IMG_0789.jpg | 4 | 0.505 | 0.3651 | POSSIBLE_DAMAGE_DETECTED | inconclusive | *not reviewed* |  |
+| IMG_0769.jpg | 2 | 0.613 | 0.0801 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | boxes sit on grass and the canal edge; no defect marked |
+| IMG_0770.jpg | 2 | 0.857 | 0.6578 | POSSIBLE_DAMAGE_DETECTED | severe | false | boxes on grass and the water margin; surface looks intact |
+| IMG_0771.jpg | 1 | 0.775 | 0.6364 | POSSIBLE_DAMAGE_DETECTED | severe | false | box covers the paved walkway and kerb; not a defect |
+| IMG_0772.jpg | 3 | 0.906 | 0.5644 | POSSIBLE_DAMAGE_DETECTED | severe | false | boxes on vegetation and the water surface |
+| IMG_0773.jpg | 10 | 0.691 | 0.5471 | POSSIBLE_DAMAGE_DETECTED | severe | false | boxes on water and vegetation; reflections |
+| IMG_0774.jpg | 3 | 0.710 | 0.8196 | POSSIBLE_DAMAGE_DETECTED | severe | false | single box spans the canal surface and street; 82% coverage of the whole surface |
+| IMG_0775.jpg | 5 | 0.816 | 0.5217 | POSSIBLE_DAMAGE_DETECTED | severe | false | box on the channel wall and water; staining but no defect marked |
+| IMG_0776.jpg | 8 | 0.668 | 0.1477 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | boxes on the water surface and the brick wall |
+| IMG_0777.jpg | 8 | 0.647 | 0.0717 | POSSIBLE_DAMAGE_DETECTED | minor | false | boxes on water and vegetation |
+| IMG_0778.jpg | 1 | 0.731 | 0.6753 | POSSIBLE_DAMAGE_DETECTED | severe | false | one box covers 68% of the frame; the surface is boxed |
+| IMG_0779.jpg | 19 | 0.752 | 0.1719 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | 19 boxes over water reflections and grass |
+| IMG_0780.jpg | 2 | 0.415 | 0.1843 | POSSIBLE_DAMAGE_DETECTED | inconclusive | uncertain | boxes on the wall and water; a long dark line on the right wall may be a joint or a crack and cannot be settled at this scale |
+| IMG_0784.jpg | 4 | 0.429 | 0.3697 | POSSIBLE_DAMAGE_DETECTED | inconclusive | uncertain | wide-frame boxes span the culvert mouth and grass; a tight crop of the headwall did show a crack the wide frame did not single out |
+| IMG_0785.jpg | 1 | 0.783 | 0.1345 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | box on the water surface |
+| IMG_0786.jpg | 2 | 0.875 | 0.1170 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | boxes on vegetation and water |
+| IMG_0787.jpg | 3 | 0.875 | 0.1598 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | boxes on grass bank rocks and floating debris |
+| IMG_0788.jpg | 5 | 0.502 | 0.2187 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | boxes on water and wall |
+| IMG_0789.jpg | 4 | 0.505 | 0.3651 | POSSIBLE_DAMAGE_DETECTED | inconclusive | false | boxes on the trash-filled culvert; that is waste |
 
 ### Labelling observations
 
@@ -91,30 +92,30 @@ Source: `reports/batch_test/waste/summary.csv`
 - Top confidence, over the 11 photo(s) with a detection: median 0.648, max 0.799
 - Total box coverage of the frame, over those same 11 photo(s): 0.03% to 1.95%. The 7 photo(s) with no detection have coverage 0 and are excluded from that range, as the table shows.
 - Largest total coverage on one photo: 1.95% (IMG_0787.jpg, 2 detection(s) combined)
-- Hand verdicts: none recorded. The detection counts above are not correctness: without a verdict per photo this report makes no accuracy claim.
+- Verdicts: 6 correct, 6 false, 6 uncertain (18 of 18 photos reviewed; the source is named at the top of this document)
 
 ### Per photo
 
 | photo | detections | top conf | coverage | status | severity | verdict | note |
 |---|---:|---:|---:|---|---|---|---|
-| IMG_0769.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0770.jpg | 1 | 0.545 | 0.0038 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0771.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0772.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0773.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0774.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0775.jpg | 1 | 0.682 | 0.0070 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0776.jpg | 2 | 0.593 | 0.0108 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0777.jpg | 2 | 0.743 | 0.0062 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0778.jpg | 1 | 0.560 | 0.0051 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0779.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0780.jpg | 4 | 0.793 | 0.0076 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0784.jpg | 2 | 0.436 | 0.0003 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0785.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0786.jpg | 2 | 0.648 | 0.0014 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0787.jpg | 2 | 0.652 | 0.0195 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0788.jpg | 1 | 0.341 | 0.0020 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
-| IMG_0789.jpg | 2 | 0.799 | 0.0050 | POSSIBLE_WASTE_DETECTED | minor | *not reviewed* |  |
+| IMG_0769.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | false | visible debris at the culvert mouth and a red plastic item in the water; nothing detected |
+| IMG_0770.jpg | 1 | 0.545 | 0.0038 | POSSIBLE_WASTE_DETECTED | minor | uncertain | 0.4% box; cannot confirm it sits on trash at this scale |
+| IMG_0771.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | uncertain | no detection; some small debris may be present in the water |
+| IMG_0772.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | uncertain | no detection; debris possible in the murky water |
+| IMG_0773.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | uncertain | no detection; vegetation and a possible blue plastic item in the water |
+| IMG_0774.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | correct | no trash visible in the frame; vegetation and a pipe only |
+| IMG_0775.jpg | 1 | 0.682 | 0.0070 | POSSIBLE_WASTE_DETECTED | minor | false | box on the end of the submerged blue pipe |
+| IMG_0776.jpg | 2 | 0.593 | 0.0108 | POSSIBLE_WASTE_DETECTED | minor | false | box on vegetation at the bank |
+| IMG_0777.jpg | 2 | 0.743 | 0.0062 | POSSIBLE_WASTE_DETECTED | minor | uncertain | 0.6% boxes; target not confirmable at this scale |
+| IMG_0778.jpg | 1 | 0.560 | 0.0051 | POSSIBLE_WASTE_DETECTED | minor | correct | box on a pink plastic item inside the debris pile |
+| IMG_0779.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | false | clear plastic debris in the water and nothing detected |
+| IMG_0780.jpg | 4 | 0.793 | 0.0076 | POSSIBLE_WASTE_DETECTED | minor | correct | four boxes each on a blue plastic bag in the dry channel |
+| IMG_0784.jpg | 2 | 0.436 | 0.0003 | POSSIBLE_WASTE_DETECTED | minor | false | boxes on water ripples below the culvert |
+| IMG_0785.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | correct | no trash visible in the frame |
+| IMG_0786.jpg | 2 | 0.648 | 0.0014 | POSSIBLE_WASTE_DETECTED | minor | uncertain | boxes on floating clumps that may be vegetation or plastic film |
+| IMG_0787.jpg | 2 | 0.652 | 0.0195 | POSSIBLE_WASTE_DETECTED | minor | correct | boxes on floating debris clumps in the water |
+| IMG_0788.jpg | 1 | 0.341 | 0.0020 | POSSIBLE_WASTE_DETECTED | minor | false | single box on a floating leaf |
+| IMG_0789.jpg | 2 | 0.799 | 0.0050 | POSSIBLE_WASTE_DETECTED | minor | correct | boxes on items in the trash-choked culvert; much more trash is present than was boxed |
 
 ### Labelling observations
 
@@ -122,7 +123,6 @@ Source: `reports/batch_test/waste/summary.csv`
 
 ## Next step
 
-Fill the verdict column in the verdict file for every photo, then re-run this script.
 Re-run the batch with the crop selection enabled as well, and record it as a separate
 mode: the difference between the uncropped and cropped columns is the domain-gap
 measurement, and it is the finding worth carrying into the app's wording.

@@ -20,11 +20,11 @@ def write_summary(root: Path, mode: str, body: str) -> Path:
     return path
 
 
-def write_verdicts(path: Path, rows: list[tuple[str, str, str]]) -> Path:
+def write_verdicts(path: Path, rows: list[tuple[str, str, str]], mode: str = "damage") -> Path:
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["file", "verdict", "note"])
-        writer.writerows(rows)
+        writer.writerow(["mode", "file", "verdict", "note"])
+        writer.writerows([(mode, *row) for row in rows])
     return path
 
 
@@ -116,7 +116,7 @@ def test_load_verdicts_is_empty_when_the_file_is_absent(tmp_path):
 
 def test_load_verdicts_reads_a_note(tmp_path):
     path = write_verdicts(tmp_path / "v.csv", [("a.jpg", "correct", "crack visible")])
-    assert report.load_verdicts(path) == {"a.jpg": ("correct", "crack visible")}
+    assert report.load_verdicts(path) == {("damage", "a.jpg"): ("correct", "crack visible")}
 
 
 def test_load_verdicts_skips_an_unfilled_template_row(tmp_path):
@@ -249,8 +249,8 @@ def test_a_truncated_summary_is_caught_by_comparing_modes(batch):
 
 def test_a_utf8_bom_verdict_sheet_is_accepted(tmp_path):
     path = tmp_path / "v.csv"
-    path.write_text("\ufefffile,verdict,note\na.jpg,correct,ok\n", encoding="utf-8")
-    assert report.load_verdicts(path) == {"a.jpg": ("correct", "ok")}
+    path.write_text("\ufeffmode,file,verdict,note\ndamage,a.jpg,correct,ok\n", encoding="utf-8")
+    assert report.load_verdicts(path) == {("damage", "a.jpg"): ("correct", "ok")}
 
 
 def test_a_latin1_verdict_sheet_is_refused_with_a_clear_message(tmp_path):
@@ -376,12 +376,92 @@ def test_report_marks_unreviewed_rows_as_such(batch, tmp_path):
 # ============================================================
 
 
-def test_template_lists_each_photo_once(batch, tmp_path):
+def test_template_lists_each_photo_once_per_mode(batch, tmp_path):
     target = tmp_path / "verdicts.csv"
     report.write_verdict_template(report.collect(batch, target), target)
     rows = list(csv.DictReader(target.open(encoding="utf-8")))
-    assert [row["file"] for row in rows] == ["a.jpg", "b.jpg"]
+    assert [(row["mode"], row["file"]) for row in rows] == [
+        ("damage", "a.jpg"),
+        ("damage", "b.jpg"),
+        ("waste", "a.jpg"),
+        ("waste", "b.jpg"),
+    ]
     assert all(row["verdict"] == "" for row in rows)
+
+
+def test_verdicts_are_per_mode_not_per_photo(tmp_path):
+    """The same photo appears in every mode; a damage verdict is not a waste verdict."""
+    root = tmp_path / "batch"
+    write_summary(root, "damage", "a.jpg,1,0.9,0.1,POSSIBLE_DAMAGE_DETECTED,minor\n")
+    write_summary(root, "waste", "a.jpg,0,0.000,0.0000,NO_WASTE_DETECTED,minor\n")
+    path = tmp_path / "v.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["mode", "file", "verdict", "note"])
+        writer.writerow(["damage", "a.jpg", "false", "wall boxed"])
+    text = render(root, path)
+    damage_section, waste_section = text.split("## Waste model")
+    assert "false" in damage_section.split("### Per photo")[1]
+    assert "*not reviewed*" in waste_section.split("### Per photo")[1]
+
+
+def test_a_verdict_row_missing_its_mode_is_refused(tmp_path):
+    """Dropping it silently would leave the photo looking unreviewed."""
+    path = tmp_path / "v.csv"
+    path.write_text(
+        "mode,file,verdict,note\n, a.jpg,correct,ok\n".replace(", a.jpg", ",a.jpg"),
+        encoding="utf-8",
+    )
+    with pytest.raises(report.ReportError, match="needs both"):
+        report.load_verdicts(path)
+
+
+def test_report_does_not_call_the_verdicts_hand_made(batch, tmp_path):
+    verdicts = write_verdicts(tmp_path / "v.csv", [("a.jpg", "correct", "")])
+    text = report.build_report(
+        report.collect(batch, verdicts), verdicts, verdicts, "an automated pass"
+    )
+    assert "Hand verdicts:" not in text
+    assert "Verdicts: 1 correct" in text
+    assert "the source is named at the top of this document" in text
+
+
+def test_verdict_tally_does_not_claim_a_named_source_when_none_is_recorded(batch, tmp_path):
+    verdicts = write_verdicts(tmp_path / "v.csv", [("a.jpg", "correct", "")])
+    text = report.build_report(report.collect(batch, verdicts), verdicts, verdicts)
+    assert "the source is named at the top of this document" not in text
+    assert "provenance of the verdicts is unknown" in text
+
+
+def test_next_step_asks_for_verdicts_only_while_some_are_missing(batch, tmp_path):
+    unreviewed = report.build_report(
+        report.collect(batch, tmp_path / "v.csv"), tmp_path / "v.csv", tmp_path / "v.csv"
+    )
+    assert "still carry no verdict" in unreviewed
+
+    complete = tmp_path / "all.csv"
+    with complete.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["mode", "file", "verdict", "note"])
+        for mode in ("damage", "waste"):
+            for name in ("a.jpg", "b.jpg"):
+                writer.writerow([mode, name, "correct", ""])
+    reviewed = report.build_report(report.collect(batch, complete), complete, complete, "review")
+    assert "still carry no verdict" not in reviewed
+
+
+def test_report_prints_the_verdict_source_or_says_it_is_unrecorded(batch, tmp_path):
+    text = report.build_report(
+        report.collect(batch, tmp_path / "v.csv"), tmp_path / "v.csv", tmp_path / "v.csv"
+    )
+    assert "Verdict source: **not recorded**" in text
+    named = report.build_report(
+        report.collect(batch, tmp_path / "v.csv"),
+        tmp_path / "v.csv",
+        tmp_path / "v.csv",
+        "field review by the surveyor",
+    )
+    assert "Verdict source: field review by the surveyor" in named
 
 
 def test_template_refuses_to_overwrite_existing_verdicts(batch, tmp_path):
