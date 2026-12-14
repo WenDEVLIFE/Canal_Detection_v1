@@ -11,16 +11,18 @@ The class names are read from the export's own ``data.yaml`` and compared with
 every box to the wrong class. Every label line is checked for field count, class
 range and geometry, and coordinates are normalised to six decimal places.
 
-This commit adds collection: every split is walked, image/label pairing
-is validated in both directions, a name collision fails instead of
-silently dropping a file, and each sample keeps its box sizes.
+This commit adds the writers: images are copied byte for byte, and the
+dataset is described by ``data.yaml``, ``manifest.csv`` and a report whose
+statistics are computed from the labels rather than transcribed by hand.
 """
 
 from __future__ import annotations
+import csv
 import hashlib
 import logging
 import re
-from collections import Counter
+import shutil
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -272,8 +274,9 @@ def collect_samples(raw_root: Path) -> list[Sample]:
             image_path = images[stem]
             if stem in seen_stems:
                 raise ConversionError(
-                    f"stem {stem!r} appears in both {seen_stems[stem]} and {source_split}; "
-                    "output filenames would collide"
+                    f"stem {stem!r} appears in both {seen_stems[stem]} and {source_split}. "
+                    "The split directories keep the files apart, but the same file in two "
+                    "splits would leak that scene into evaluation"
                 )
             seen_stems[stem] = source_split
 
@@ -309,5 +312,298 @@ def collect_samples(raw_root: Path) -> list[Sample]:
                 )
             )
     return samples
+
+
+DEFAULT_OUTPUT = ROOT / "datasets" / "processed" / "philippine_trash"
+
+MANIFEST_FIELDS = [
+    "filename",
+    "split",
+    "source_split",
+    "width",
+    "height",
+    "sha256",
+    "box_count",
+    "source_classes",
+    "output_classes",
+]
+
+def write_tree(samples: list[Sample], output_root: Path) -> None:
+    """Copy images verbatim and write the rewritten label files."""
+    for split in SPLIT_MAP.values():
+        (output_root / "images" / split).mkdir(parents=True, exist_ok=True)
+        (output_root / "labels" / split).mkdir(parents=True, exist_ok=True)
+
+    for sample in samples:
+        shutil.copyfile(sample.image_path, output_root / "images" / sample.split / sample.image_path.name)
+        label_path = output_root / "labels" / sample.split / f"{sample.stem}.txt"
+        label_path.write_text("\n".join(sample.lines) + ("\n" if sample.lines else ""), encoding="utf-8")
+
+
+def translate_to_wsl(posix_path: str) -> str:
+    """Translate ``C:/Users/x`` into ``/mnt/c/Users/x``; leave POSIX paths alone."""
+    match = re.match(r"^([A-Za-z]):(/.*)?$", posix_path)
+    if not match:
+        return posix_path
+    return f"/mnt/{match.group(1).lower()}{match.group(2) or '/'}"
+
+
+def resolve_dataset_path(output_root: Path, path_style: str) -> str:
+    """Return an absolute dataset path in the form Ultralytics can resolve.
+
+    Ultralytics resolves a relative ``path`` against its own ``datasets_dir``
+    setting, not against the YAML's location, so the value must be absolute in
+    the *runtime's* own notation. This project trains inside WSL, where the
+    other three datasets are declared as ``/mnt/c/...``; on Linux
+    ``Path("C:/...").is_absolute()`` is False and the path silently becomes
+    ``datasets_dir/C:/...``. Hence the explicit translation.
+    """
+    posix = output_root.resolve().as_posix()
+    if path_style == "windows":
+        return posix
+    if path_style == "wsl":
+        return translate_to_wsl(posix)
+    raise ConversionError(f"unknown path style: {path_style}")
+
+
+def write_data_yaml(output_root: Path, path_style: str = "wsl", target_root: Path | None = None) -> None:
+    """Write a data.yaml whose ``path`` is absolute, as Ultralytics requires here.
+
+    ``target_root`` is the directory the dataset will finally live in. It differs
+    from ``output_root`` while a run is staged, and the recorded ``path`` must
+    name the final location, not the staging directory.
+    """
+    dataset_path = resolve_dataset_path(target_root or output_root, path_style)
+    lines = [
+        "# YOLO dataset configuration for TIP *Merged Trash* (CC BY 4.0),",
+        "# Technological Institute of the Philippines, exported via Roboflow.",
+        "#",
+        "# NOT a canal dataset. Every image is a dry pavement/road scene of litter",
+        "# after a cleanup event: there is no water, so this cannot train or",
+        "# fine-tune the CanalGuard floater detector. It is land-litter data,",
+        "# intended for composition/class work only.",
+        "#",
+        "# The export is augmented, not raw: its README.roboflow.txt records a",
+        "# stretch resize to 640x640 plus random rotation +/-21 deg, shear +/-15 deg,",
+        "# brightness +/-25%, Gaussian blur 0-2 px and salt-and-pepper noise on 1% of",
+        "# pixels, yielding up to two versions of each source photo.",
+        "#",
+        "# The source export declared 9 names for 8 objects: `Tetra Pak` (id 7) and",
+        "# `Tetra-Pak` (id 8) are the same object from two different source",
+        "# datasets. They are merged here, so nc is 8, not 9.",
+        "#",
+        "# `path` MUST be absolute: Ultralytics resolves a relative `path` against",
+        "# its own datasets_dir setting, not against this file's location.",
+        "# The value below uses the WSL notation this project trains in; regenerate",
+        "# with --path-style windows for a native Windows run.",
+        "# This file lives under datasets/ (gitignored), so it is machine-local.",
+        "",
+        f"path: {dataset_path}",
+        "train: images/train",
+        "val: images/val",
+        "test: images/test",
+        "",
+        f"nc: {len(OUTPUT_NAMES)}",
+        "names:",
+    ]
+    lines += [f"  {index}: {name}" for index, name in enumerate(OUTPUT_NAMES)]
+    (output_root / "data.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_manifest(samples: list[Sample], output_root: Path) -> None:
+    """Record provenance and per-image box counts for later auditing."""
+    with (output_root / "manifest.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=MANIFEST_FIELDS)
+        writer.writeheader()
+        for sample in samples:
+            writer.writerow(
+                {
+                    "filename": sample.image_path.name,
+                    "split": sample.split,
+                    "source_split": sample.source_split,
+                    "width": sample.width,
+                    "height": sample.height,
+                    "sha256": sample.sha256,
+                    "box_count": sample.box_count,
+                    "source_classes": "|".join(
+                        f"{SOURCE_NAMES[k]}:{v}" for k, v in sorted(sample.source_classes.items())
+                    ),
+                    "output_classes": "|".join(
+                        f"{OUTPUT_NAMES[k]}:{v}" for k, v in sorted(sample.output_classes.items())
+                    ),
+                }
+            )
+
+
+def _median(values: list[float]) -> float:
+    """Median of a non-empty list."""
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def _describe_sizes(samples: list[Sample]) -> tuple[list[str], list[str]]:
+    """Return (per-class median box side rows, the class names that are too small).
+
+    Sizes are computed from the labels, never transcribed by hand, so the report
+    cannot drift from the data it describes.
+    """
+    by_class: dict[int, list[float]] = defaultdict(list)
+    for sample in samples:
+        for line, side in zip(sample.lines, sample.sides):
+            by_class[int(line.split()[0])].append(side)
+
+    rows = []
+    too_small = []
+    for index, name in enumerate(OUTPUT_NAMES):
+        sides = by_class[index]
+        if not sides:
+            continue
+        median_side = _median(sides)
+        under = sum(1 for side in sides if side < 48) / len(sides) * 100
+        rows.append(f"| `{name}` | {len(sides)} | {median_side:.0f} px | {under:.0f}% |")
+        if median_side < 48:
+            too_small.append(f"`{name}` ({median_side:.0f} px)")
+    return rows, too_small
+
+
+def write_report(
+    samples: list[Sample], output_root: Path, raw_root: Path, target_root: Path | None = None
+) -> None:
+    """Write the human-readable conversion report.
+
+    ``target_root`` is the final dataset location, which differs from
+    ``output_root`` while a run is staged.
+    """
+    final_root = target_root or output_root
+    per_split: dict[str, Counter[int]] = defaultdict(Counter)
+    merged: Counter[int] = Counter()
+    isolated: Counter[int] = Counter()
+    crowded: Counter[int] = Counter()
+    isolated_images = crowded_images = 0
+    for sample in samples:
+        per_split[sample.split].update(sample.output_classes)
+        merged.update(sample.output_classes)
+        if sample.box_count == 1:
+            isolated.update(sample.output_classes)
+            isolated_images += 1
+        else:
+            crowded.update(sample.output_classes)
+            crowded_images += 1
+
+    total_boxes = sum(merged.values())
+    single_classes = [OUTPUT_NAMES[index] for index in sorted(isolated)]
+    size_rows, too_small = _describe_sizes(samples)
+    source_ids = {sample.source_id for sample in samples}
+    split_by_source: dict[str, set[str]] = defaultdict(set)
+    for sample in samples:
+        split_by_source[sample.source_id].add(sample.split)
+    straddling = sum(1 for splits in split_by_source.values() if len(splits) > 1)
+    variants = Counter(sample.source_id for sample in samples)
+    multi_variant = sum(1 for count in variants.values() if count > 1)
+    crowded_share = sum(crowded.values()) / total_boxes * 100 if total_boxes else 0
+
+    lines = [
+        "# TIP Merged Trash → 8-class YOLO conversion",
+        "",
+        f"- Source: `{raw_root.as_posix()}`",
+        f"- Output: `{final_root.as_posix()}`",
+        f"- Images: {len(samples)}, boxes: {total_boxes}",
+        f"- Distinct source photos: {len(source_ids)} "
+        f"({len(samples) - len(source_ids)} additional augmented variants)",
+        f"- Classes: {len(SOURCE_NAMES)} in source, {len(OUTPUT_NAMES)} after merge",
+        "",
+        "## Class merge",
+        "",
+        "`Tetra Pak` (id 7) and `Tetra-Pak` (id 8) are the same object labelled by two",
+        "different source datasets. Both now map to `tetra_pak` (id 7).",
+        "",
+        "## Boxes per class",
+        "",
+        "| id | class | train | val | test | total | in 1-box images | in multi-box images |",
+        "|---:|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for index, name in enumerate(OUTPUT_NAMES):
+        lines.append(
+            f"| {index} | `{name}` | {per_split['train'][index]} | {per_split['val'][index]} "
+            f"| {per_split['test'][index]} | {merged[index]} "
+            f"| {isolated[index]} | {crowded[index]} |"
+        )
+    lines += [
+        f"| | **total** | {sum(per_split['train'].values())} | {sum(per_split['val'].values())} "
+        f"| {sum(per_split['test'].values())} | **{total_boxes}** "
+        f"| {sum(isolated.values())} | {sum(crowded.values())} |",
+        "",
+        "## Box scale",
+        "",
+        "Longest box side, measured on the 640 px export frame. A crop below roughly",
+        "48 px cannot be upscaled into a usable classifier input, so `% < 48 px` is the",
+        "column that decides whether a class can supply stage-2 crops at all.",
+        "",
+        "| class | boxes | median side | % < 48 px |",
+        "|---|---:|---:|---:|",
+    ]
+    lines += size_rows
+    lines += [
+        "",
+        "## Split integrity",
+        "",
+        f"- {len(samples)} images from {len(source_ids)} source photos "
+        f"({max(variants.values())} variants at most per photo)",
+        f"- {multi_variant} source photos have more than one variant; "
+        f"{straddling} of them straddle more than one split",
+        "",
+        (
+            "No source photo contributes to two splits, so the Roboflow augmentation "
+            "does not leak near-duplicate frames from train into val or test."
+            if straddling == 0
+            else f"**WARNING: {straddling} source photos straddle splits — this dataset leaks "
+            "near-duplicate frames between train and evaluation and must not be trusted "
+            "as an unbiased benchmark.**"
+        ),
+        "",
+        "## Known limitations",
+        "",
+        "1. **Domain mismatch.** Source images are dry pavement after a litter-picking",
+        "   event. There is no water in the set, so this dataset cannot train or",
+        "   fine-tune the CanalGuard floater detector.",
+        "2. **Crop scale.** "
+        + (
+            f"{len(too_small)} of {len(size_rows)} classes have a median box side under 48 px: "
+            + ", ".join(too_small)
+            + ". Those crops are too small to classify and would only teach a classifier noise."
+            if too_small
+            else "Every class has a median box side of at least 48 px."
+        ),
+        f"3. **Bimodal layout.** {isolated_images} images carry exactly one box and cover "
+        f"{len(single_classes)} classes ({', '.join(single_classes)}); "
+        f"{crowded_images} wide scenes carry the remaining "
+        f"{sum(crowded.values())} boxes ({crowded_share:.0f}% of all boxes) with objects of a few "
+        "dozen pixels. Box counts therefore overstate how much usable data exists.",
+        "4. **Preprocessed and augmented at source.** No larger original exists in this",
+        "   export. The exporter's own manifest is reproduced below.",
+        "5. **Missing planned classes.** No sachet wrapper, no styrofoam, no aquatic",
+        "   vegetation. The planned six-class Philippine canal taxonomy cannot be",
+        "   built from this dataset alone.",
+        "",
+    ]
+
+    exporter_manifest = raw_root / "README.roboflow.txt"
+    if exporter_manifest.is_file():
+        lines += [
+            "## Exporter manifest",
+            "",
+            "Verbatim from `README.roboflow.txt`, so the preprocessing and augmentation",
+            "claims above are traceable rather than restated from memory.",
+            "",
+            "```",
+            exporter_manifest.read_text(encoding="utf-8").strip(),
+            "```",
+            "",
+        ]
+
+    (output_root / "conversion_report.md").write_text("\n".join(lines), encoding="utf-8")
 
 

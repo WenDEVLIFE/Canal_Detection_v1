@@ -243,7 +243,7 @@ def test_collect_samples_rejects_duplicate_stems_across_splits(tmp_path):
         (raw / "valid" / sub).mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (640, 640)).save(raw / "valid" / "images" / "train_frame.jpg")
     write_label(raw / "valid" / "labels" / "train_frame.txt", ["0 0.5 0.5 0.2 0.2"])
-    with pytest.raises(ppt.ConversionError, match="collide"):
+    with pytest.raises(ppt.ConversionError, match="would leak that scene into evaluation"):
         ppt.collect_samples(raw)
 
 
@@ -277,6 +277,11 @@ def test_collect_samples_rejects_a_truncated_image(tmp_path):
 
 
 def test_collect_samples_rejects_a_case_only_name_collision(tmp_path):
+    """Two names differing only by case collide once the tree reaches NTFS."""
+    probe = tmp_path / "case_probe"
+    probe.write_text("x", encoding="utf-8")
+    if (tmp_path / "CASE_PROBE").exists():
+        pytest.skip("filesystem is case-insensitive; the collision cannot be constructed here")
     raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
     from PIL import Image
 
@@ -298,5 +303,88 @@ def test_collect_samples_rejects_two_images_sharing_a_stem(tmp_path):
 # ============================================================
 # OUTPUT SAFETY
 # ============================================================
+
+
+def test_translate_to_wsl_converts_a_drive_letter_path():
+    assert ppt.translate_to_wsl("C:/Users/x/datasets/processed/philippine_trash") == (
+        "/mnt/c/Users/x/datasets/processed/philippine_trash"
+    )
+
+
+def test_translate_to_wsl_lowercases_the_drive():
+    assert ppt.translate_to_wsl("D:/data") == "/mnt/d/data"
+
+
+def test_translate_to_wsl_leaves_a_posix_path_alone():
+    assert ppt.translate_to_wsl("/tmp/pytest-0/out") == "/tmp/pytest-0/out"
+
+
+def test_resolve_dataset_path_windows_keeps_the_runtime_notation(tmp_path):
+    path = ppt.resolve_dataset_path(tmp_path, "windows")
+    assert path == tmp_path.resolve().as_posix()
+
+
+def test_resolve_dataset_path_wsl_is_absolute_on_every_platform(tmp_path):
+    path = ppt.resolve_dataset_path(tmp_path, "wsl")
+    assert path.startswith("/")
+
+
+def test_resolve_dataset_path_rejects_unknown_style(tmp_path):
+    with pytest.raises(ppt.ConversionError):
+        ppt.resolve_dataset_path(tmp_path, "linux")
+
+
+# ============================================================
+# REPORT CONTENT
+# ============================================================
+
+
+def test_data_yaml_records_the_target_root_not_the_staging_dir(tmp_path):
+    staging = tmp_path / ".out.staging-x"
+    final = tmp_path / "out"
+    staging.mkdir()
+    ppt.write_data_yaml(staging, "wsl", target_root=final)
+    cfg = yaml.safe_load((staging / "data.yaml").read_text(encoding="utf-8"))
+    assert cfg["path"].endswith("/out")
+    assert "staging" not in cfg["path"]
+
+
+def test_data_yaml_declares_nc_8_with_lowercase_names(tmp_path):
+    ppt.write_data_yaml(tmp_path, "wsl")
+    cfg = yaml.safe_load((tmp_path / "data.yaml").read_text(encoding="utf-8"))
+    assert cfg["nc"] == 8
+    assert cfg["names"][7] == "tetra_pak"
+    assert cfg["path"].startswith("/mnt/") or cfg["path"].startswith("/")
+
+
+# ============================================================
+# REAL EXPORT (integration, skipped when the download is absent)
+# ============================================================
+
+
+needs_raw = pytest.mark.skipif(not RAW_EXPORT.is_dir(), reason="TIP Merged Trash export not downloaded")
+
+
+def test_report_records_the_target_root_not_the_staging_dir(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    samples = ppt.collect_samples(raw)
+    staging = tmp_path / ".out.staging-x"
+    staging.mkdir()
+    ppt.write_report(samples, staging, raw, target_root=tmp_path / "out")
+    report = (staging / "conversion_report.md").read_text(encoding="utf-8")
+    assert "staging" not in report
+    assert "- Output: `" in report
+
+
+def test_report_declares_domain_mismatch_and_crop_scale(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    samples = ppt.collect_samples(raw)
+    out = tmp_path / "out"
+    out.mkdir()
+    ppt.write_report(samples, out, raw)
+    report = (out / "conversion_report.md").read_text(encoding="utf-8")
+    assert "Domain mismatch" in report
+    assert "no water" in report
+    assert "Crop scale" in report
 
 
