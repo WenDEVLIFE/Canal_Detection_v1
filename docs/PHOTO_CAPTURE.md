@@ -110,6 +110,11 @@ Annotation: any Pascal VOC or YOLO export works (Roboflow, LabelImg, CVAT). Expo
 format with the same class ids as training: `0 = damage_0 (crack)`, `1 = damage_1
 (spalling)`, or `0 = floater` for the waste model. Do not invent new classes.
 
+This protocol feeds the **detector**. For trash-class photographs that feed the classifier,
+follow `docs/CLASS_CAPTURE.md` instead, and read `docs/WASTE_TAXONOMY.md` for the class
+definitions. Do not mix the two: a scene photo is a detector sample, a close-up of one object
+is a classifier sample.
+
 ## 8. What "enough" looks like
 
 Stop collecting when:
