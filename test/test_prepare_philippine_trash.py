@@ -205,3 +205,98 @@ def test_read_source_names_requires_the_yaml(tmp_path):
         ppt.read_source_names(raw)
 
 
+def test_collect_samples_maps_source_splits_to_output_splits(tmp_path):
+    raw = build_fake_export(
+        tmp_path / "raw",
+        {"train": ["0 0.5 0.5 0.2 0.2"], "valid": ["1 0.5 0.5 0.2 0.2"], "test": ["2 0.5 0.5 0.2 0.2"]},
+    )
+    samples = ppt.collect_samples(raw)
+    assert sorted(sample.split for sample in samples) == ["test", "train", "val"]
+
+
+def test_collect_samples_reads_image_dimensions(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    [sample] = ppt.collect_samples(raw)
+    assert (sample.width, sample.height) == (640, 640)
+    assert len(sample.sha256) == 64
+
+
+def test_collect_samples_rejects_image_without_label(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    (raw / "train" / "images" / "extra.jpg").write_bytes((raw / "train" / "images" / "train_frame.jpg").read_bytes())
+    with pytest.raises(ppt.ConversionError, match="without label"):
+        ppt.collect_samples(raw)
+
+
+def test_collect_samples_rejects_label_without_image(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    write_label(raw / "train" / "labels" / "ghost.txt", ["0 0.5 0.5 0.2 0.2"])
+    with pytest.raises(ppt.ConversionError, match="without image"):
+        ppt.collect_samples(raw)
+
+
+def test_collect_samples_rejects_duplicate_stems_across_splits(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    from PIL import Image
+
+    for sub in ("images", "labels"):
+        (raw / "valid" / sub).mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (640, 640)).save(raw / "valid" / "images" / "train_frame.jpg")
+    write_label(raw / "valid" / "labels" / "train_frame.txt", ["0 0.5 0.5 0.2 0.2"])
+    with pytest.raises(ppt.ConversionError, match="collide"):
+        ppt.collect_samples(raw)
+
+
+def test_collect_samples_requires_all_three_split_folders(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    for split in ("valid", "test"):
+        (raw / split / "images").rmdir()
+        (raw / split / "labels").rmdir()
+        (raw / split).rmdir()
+    with pytest.raises(ppt.ConversionError, match="missing split directory"):
+        ppt.collect_samples(raw)
+
+
+# ============================================================
+# SOURCE CLASS-NAME VALIDATION
+# ============================================================
+
+
+def test_collect_samples_refuses_an_export_without_data_yaml(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]}, with_yaml=False)
+    with pytest.raises(ppt.ConversionError, match="missing export config"):
+        ppt.collect_samples(raw)
+
+
+def test_collect_samples_rejects_a_truncated_image(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    image = raw / "train" / "images" / "train_frame.jpg"
+    image.write_bytes(image.read_bytes()[: len(image.read_bytes()) // 2])
+    with pytest.raises(ppt.ConversionError, match="unreadable image"):
+        ppt.collect_samples(raw)
+
+
+def test_collect_samples_rejects_a_case_only_name_collision(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    from PIL import Image
+
+    Image.new("RGB", (640, 640)).save(raw / "train" / "images" / "TRAIN_FRAME.jpg")
+    (raw / "train" / "labels" / "TRAIN_FRAME.txt").write_text("0 0.5 0.5 0.2 0.2", encoding="utf-8")
+    with pytest.raises(ppt.ConversionError, match="differ only by letter case"):
+        ppt.collect_samples(raw)
+
+
+def test_collect_samples_rejects_two_images_sharing_a_stem(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {"train": ["0 0.5 0.5 0.2 0.2"]})
+    from PIL import Image
+
+    Image.new("RGB", (640, 640)).save(raw / "train" / "images" / "train_frame.png")
+    with pytest.raises(ppt.ConversionError, match="share the stem"):
+        ppt.collect_samples(raw)
+
+
+# ============================================================
+# OUTPUT SAFETY
+# ============================================================
+
+

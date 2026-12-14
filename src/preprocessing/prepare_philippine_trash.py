@@ -11,10 +11,13 @@ The class names are read from the export's own ``data.yaml`` and compared with
 every box to the wrong class. Every label line is checked for field count, class
 range and geometry, and coordinates are normalised to six decimal places.
 
-Collection, writing and the command line come in later commits.
+This commit adds collection: every split is walked, image/label pairing
+is validated in both directions, a name collision fails instead of
+silently dropping a file, and each sample keeps its box sizes.
 """
 
 from __future__ import annotations
+import hashlib
 import logging
 import re
 from collections import Counter
@@ -198,5 +201,113 @@ def _box_sides(lines: list[str], width: int, height: int) -> list[float]:
         _, _, _, box_w, box_h = line.split()
         sides.append(round(max(float(box_w) * width, float(box_h) * height), 1))
     return sides
+
+
+SPLITS = ("train", "valid", "test")
+#: Source split folder -> output split folder. The split membership is copied
+#: unchanged so any grouping Roboflow already applied is preserved; only the
+#: folder name ``valid`` is renamed to ``val``, the key Ultralytics expects.
+SPLIT_MAP = {"train": "train", "valid": "val", "test": "test"}
+
+def _index_by_stem(paths, source_split: str, kind: str) -> dict[str, Path]:
+    """Index files by stem, failing on a collision instead of silently keeping one."""
+    indexed: dict[str, Path] = {}
+    folded: dict[str, str] = {}
+    for path in paths:
+        if not path.is_file():
+            continue
+        if path.stem in indexed:
+            raise ConversionError(
+                f"{source_split}: two {kind} files share the stem {path.stem!r} "
+                f"({indexed[path.stem].name!r} and {path.name!r}); "
+                "one would be silently dropped"
+            )
+        key = path.stem.casefold()
+        if key in folded:
+            raise ConversionError(
+                f"{source_split}: two {kind} files differ only by letter case "
+                f"({folded[key]!r} and {path.name!r}); they collide on a case-insensitive "
+                "filesystem"
+            )
+        folded[key] = path.name
+        indexed[path.stem] = path
+    return indexed
+
+
+def collect_samples(raw_root: Path) -> list[Sample]:
+    """Walk every split, validate the pairing, and rewrite each label file."""
+    read_source_names(raw_root)
+    samples: list[Sample] = []
+    seen_stems: dict[str, str] = {}
+    seen_hashes: dict[str, str] = {}
+    for source_split in SPLITS:
+        image_dir = raw_root / source_split / "images"
+        label_dir = raw_root / source_split / "labels"
+        if not image_dir.is_dir() or not label_dir.is_dir():
+            raise ConversionError(f"missing split directory under {raw_root}: {source_split}")
+
+        images = _index_by_stem(
+            (path for path in image_dir.iterdir() if path.is_file()), source_split, "image"
+        )
+        labels = _index_by_stem(
+            (
+                path
+                for path in label_dir.iterdir()
+                if path.is_file() and path.suffix.lower() == ".txt"
+            ),
+            source_split,
+            "label",
+        )
+
+        orphan_images = sorted(set(images) - set(labels))
+        orphan_labels = sorted(set(labels) - set(images))
+        if orphan_images or orphan_labels:
+            raise ConversionError(
+                f"{source_split}: {len(orphan_images)} image(s) without label "
+                f"(e.g. {orphan_images[:3]}), {len(orphan_labels)} label(s) without image "
+                f"(e.g. {orphan_labels[:3]})"
+            )
+
+        for stem in sorted(images):
+            image_path = images[stem]
+            if stem in seen_stems:
+                raise ConversionError(
+                    f"stem {stem!r} appears in both {seen_stems[stem]} and {source_split}; "
+                    "output filenames would collide"
+                )
+            seen_stems[stem] = source_split
+
+            try:
+                with Image.open(image_path) as handle:
+                    width, height = handle.size
+                    handle.load()  # decode: a truncated file passes .size but fails here
+            except (UnidentifiedImageError, OSError) as exc:
+                raise ConversionError(f"unreadable image: {image_path} ({exc})") from exc
+
+            digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+            if digest in seen_hashes:
+                LOGGER.warning("duplicate image bytes: %s == %s", image_path.name, seen_hashes[digest])
+            seen_hashes.setdefault(digest, image_path.name)
+
+            lines, source_counts, output_counts = remap_label_rows(labels[stem])
+            if not lines:
+                LOGGER.warning("%s has an empty label file (a background-only image)", stem)
+
+            samples.append(
+                Sample(
+                    stem=stem,
+                    source_split=source_split,
+                    split=SPLIT_MAP[source_split],
+                    image_path=image_path,
+                    width=width,
+                    height=height,
+                    sha256=digest,
+                    lines=lines,
+                    source_classes=source_counts,
+                    output_classes=output_counts,
+                    sides=_box_sides(lines, width, height),
+                )
+            )
+    return samples
 
 
