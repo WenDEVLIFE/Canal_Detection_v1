@@ -11,15 +11,17 @@ The class names are read from the export's own ``data.yaml`` and compared with
 every box to the wrong class. Every label line is checked for field count, class
 range and geometry, and coordinates are normalised to six decimal places.
 
-This commit adds the writers: images are copied byte for byte, and the
-dataset is described by ``data.yaml``, ``manifest.csv`` and a report whose
-statistics are computed from the labels rather than transcribed by hand.
+This commit adds the destination guards. ``--force`` may only remove
+entries this converter created, inside a directory that carries its
+provenance signature, so a mistyped ``--output`` cannot delete a sibling
+dataset or the repository.
 """
 
 from __future__ import annotations
 import csv
 import hashlib
 import logging
+import os
 import re
 import shutil
 from collections import Counter, defaultdict
@@ -340,6 +342,14 @@ def write_tree(samples: list[Sample], output_root: Path) -> None:
         label_path.write_text("\n".join(sample.lines) + ("\n" if sample.lines else ""), encoding="utf-8")
 
 
+def translate_from_wsl(posix_path: str) -> str:
+    """Translate ``/mnt/c/x`` into ``C:/x``; leave other POSIX paths alone."""
+    match = re.match(r"^/mnt/([A-Za-z])/(.*)$", posix_path)
+    if not match:
+        return posix_path
+    return f"{match.group(1).upper()}:/{match.group(2)}"
+
+
 def translate_to_wsl(posix_path: str) -> str:
     """Translate ``C:/Users/x`` into ``/mnt/c/Users/x``; leave POSIX paths alone."""
     match = re.match(r"^([A-Za-z]):(/.*)?$", posix_path)
@@ -360,7 +370,9 @@ def resolve_dataset_path(output_root: Path, path_style: str) -> str:
     """
     posix = output_root.resolve().as_posix()
     if path_style == "windows":
-        return posix
+        # Under WSL the resolved path is already /mnt/c/..., so the windows style
+        # has to convert back or the flag is a silent no-op.
+        return translate_from_wsl(posix)
     if path_style == "wsl":
         return translate_to_wsl(posix)
     raise ConversionError(f"unknown path style: {path_style}")
@@ -398,7 +410,7 @@ def write_data_yaml(output_root: Path, path_style: str = "wsl", target_root: Pat
         "# with --path-style windows for a native Windows run.",
         "# This file lives under datasets/ (gitignored), so it is machine-local.",
         "",
-        f"path: {dataset_path}",
+        f'path: "{dataset_path}"',
         "train: images/train",
         "val: images/val",
         "test: images/test",
@@ -482,16 +494,21 @@ def write_report(
     merged: Counter[int] = Counter()
     isolated: Counter[int] = Counter()
     crowded: Counter[int] = Counter()
-    isolated_images = crowded_images = 0
+    isolated_images = crowded_images = background_images = 0
     for sample in samples:
         per_split[sample.split].update(sample.output_classes)
         merged.update(sample.output_classes)
         if sample.box_count == 1:
             isolated.update(sample.output_classes)
             isolated_images += 1
-        else:
+        elif sample.box_count > 1:
             crowded.update(sample.output_classes)
             crowded_images += 1
+        else:
+            # A label file with no boxes is a background-only image, which the
+            # collector warns about. It is neither a single-box sample nor a wide
+            # scene, and counting it as one would falsify the layout paragraph.
+            background_images += 1
 
     total_boxes = sum(merged.values())
     single_classes = [OUTPUT_NAMES[index] for index in sorted(isolated)]
@@ -551,7 +568,7 @@ def write_report(
         "## Split integrity",
         "",
         f"- {len(samples)} images from {len(source_ids)} source photos "
-        f"({max(variants.values())} variants at most per photo)",
+        f"({max(variants.values(), default=0)} variants at most per photo)",
         f"- {multi_variant} source photos have more than one variant; "
         f"{straddling} of them straddle more than one split",
         "",
@@ -581,7 +598,12 @@ def write_report(
         f"{len(single_classes)} classes ({', '.join(single_classes)}); "
         f"{crowded_images} wide scenes carry the remaining "
         f"{sum(crowded.values())} boxes ({crowded_share:.0f}% of all boxes) with objects of a few "
-        "dozen pixels. Box counts therefore overstate how much usable data exists.",
+        "dozen pixels. Box counts therefore overstate how much usable data exists."
+        + (
+            f" {background_images} further image(s) carry no boxes at all and are background-only."
+            if background_images
+            else ""
+        ),
         "4. **Preprocessed and augmented at source.** No larger original exists in this",
         "   export. The exporter's own manifest is reproduced below.",
         "5. **Missing planned classes.** No sachet wrapper, no styrofoam, no aquatic",
@@ -605,5 +627,108 @@ def write_report(
         ]
 
     (output_root / "conversion_report.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+#: Everything this converter creates inside the output root. Nothing else may be
+#: removed, so a misplaced ``--output`` cannot take unrelated files with it.
+OWNED_ENTRIES = ("images", "labels", "data.yaml", "manifest.csv", "conversion_report.md")
+
+#: First heading of the generated report. Used as the provenance signature of a
+#: directory this converter produced, so a replace cannot delete a sibling
+#: dataset that merely happens to use the same ``images/`` + ``labels/`` layout
+#: (``datasets/processed/waste_iwhr`` matches every name in OWNED_ENTRIES).
+REPORT_TITLE = "# TIP Merged Trash → 8-class YOLO conversion"
+
+
+def has_provenance(output_root: Path) -> bool:
+    """Return True when ``output_root`` was produced by this converter.
+
+    Two independent signals must agree: the generated report carries our exact
+    title, and ``data.yaml`` declares exactly our eight class names. Sharing
+    entry *names* is not enough.
+    """
+    try:
+        report = (output_root / "conversion_report.md").read_text(encoding="utf-8")
+        declared = yaml.safe_load((output_root / "data.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return False
+    if not report.lstrip().startswith(REPORT_TITLE):
+        return False
+    names = declared.get("names") if isinstance(declared, dict) else None
+    if isinstance(names, dict):
+        names = [names[index] for index in sorted(names)]
+    return names == OUTPUT_NAMES
+
+
+def validate_output(output_root: Path, raw_root: Path) -> None:
+    """Raise unless ``output_root`` is a safe destination. Never mutates anything."""
+    resolved_output = output_root.resolve()
+    resolved_raw = raw_root.resolve()
+
+    if resolved_output == resolved_raw or resolved_raw in resolved_output.parents:
+        raise ConversionError(
+            f"refusing to write inside the read-only export: output {resolved_output} "
+            f"is {resolved_raw} or below it"
+        )
+    if resolved_output in resolved_raw.parents:
+        raise ConversionError(
+            f"refusing to replace a directory that contains the read-only export: output "
+            f"{resolved_output} is an ancestor of {resolved_raw}, so a replace would delete it"
+        )
+    if output_root.exists() and not output_root.is_dir():
+        raise ConversionError(f"output path exists and is not a directory: {output_root}")
+    if not output_root.is_dir():
+        return
+
+    foreign = sorted(entry.name for entry in output_root.iterdir() if entry.name not in OWNED_ENTRIES)
+    if foreign:
+        raise ConversionError(
+            f"refusing to use {output_root} as an output directory: it also contains "
+            f"{len(foreign)} entr{'y' if len(foreign) == 1 else 'ies'} this converter does not own "
+            f"({', '.join(foreign[:5])}{', ...' if len(foreign) > 5 else ''}). "
+            "Pick an empty directory or one produced by a previous run."
+        )
+    if any((output_root / name).exists() for name in OWNED_ENTRIES) and not has_provenance(output_root):
+        raise ConversionError(
+            f"refusing to replace {output_root}: it holds entries named like this converter's "
+            "output but carries no provenance signature (report title and class names do not "
+            "match). It may belong to another dataset. Delete it yourself if it is stale."
+        )
+
+
+def probe_writable(output_root: Path) -> None:
+    """Raise unless the nearest existing ancestor can be written to.
+
+    The previous dataset is removed only after a complete replacement has been
+    staged beside it, and staging needs the parent. Checking this in ``--check``
+    keeps its verdict equal to what a real run would find.
+    """
+    probe = output_root.parent
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    if not os.access(probe, os.W_OK):
+        raise ConversionError(f"cannot create the output directory: {probe} is not writable")
+
+
+def clear_owned(output_root: Path) -> None:
+    """Remove this converter's own entries from ``output_root``.
+
+    Runs only after a complete replacement has been staged, so an interrupt can
+    never trade a good dataset for a partial one.
+    """
+    if not output_root.is_dir():
+        return
+    present = [name for name in OWNED_ENTRIES if (output_root / name).exists()]
+    if not present:
+        return
+    if not has_provenance(output_root):
+        raise ConversionError(f"refusing to remove {output_root}: provenance signature is missing")
+    LOGGER.info("replacing %s in %s", ", ".join(present), output_root)
+    for name in present:
+        target = output_root / name
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
 
 
