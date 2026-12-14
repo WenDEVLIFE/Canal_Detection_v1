@@ -98,20 +98,20 @@ Source: `reports/batch_test/waste/summary.csv`
 
 | photo | detections | top conf | coverage | status | severity | verdict | note |
 |---|---:|---:|---:|---|---|---|---|
-| IMG_0769.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | false | visible debris at the culvert mouth and a red plastic item in the water; nothing detected |
+| IMG_0769.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED |  | false | visible debris at the culvert mouth and a red plastic item in the water; nothing detected |
 | IMG_0770.jpg | 1 | 0.545 | 0.0038 | POSSIBLE_WASTE_DETECTED | minor | uncertain | 0.4% box; cannot confirm it sits on trash at this scale |
-| IMG_0771.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | uncertain | no detection; some small debris may be present in the water |
-| IMG_0772.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | uncertain | no detection; debris possible in the murky water |
-| IMG_0773.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | uncertain | no detection; vegetation and a possible blue plastic item in the water |
-| IMG_0774.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | correct | no trash visible in the frame; vegetation and a pipe only |
+| IMG_0771.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED |  | uncertain | no detection; some small debris may be present in the water |
+| IMG_0772.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED |  | uncertain | no detection; debris possible in the murky water |
+| IMG_0773.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED |  | uncertain | no detection; vegetation and a possible blue plastic item in the water |
+| IMG_0774.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED |  | correct | no trash visible in the frame; vegetation and a pipe only |
 | IMG_0775.jpg | 1 | 0.682 | 0.0070 | POSSIBLE_WASTE_DETECTED | minor | false | box on the end of the submerged blue pipe |
 | IMG_0776.jpg | 2 | 0.593 | 0.0108 | POSSIBLE_WASTE_DETECTED | minor | false | box on vegetation at the bank |
 | IMG_0777.jpg | 2 | 0.743 | 0.0062 | POSSIBLE_WASTE_DETECTED | minor | uncertain | 0.6% boxes; target not confirmable at this scale |
 | IMG_0778.jpg | 1 | 0.560 | 0.0051 | POSSIBLE_WASTE_DETECTED | minor | correct | box on a pink plastic item inside the debris pile |
-| IMG_0779.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | false | clear plastic debris in the water and nothing detected |
+| IMG_0779.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED |  | false | clear plastic debris in the water and nothing detected |
 | IMG_0780.jpg | 4 | 0.793 | 0.0076 | POSSIBLE_WASTE_DETECTED | minor | correct | four boxes each on a blue plastic bag in the dry channel |
 | IMG_0784.jpg | 2 | 0.436 | 0.0003 | POSSIBLE_WASTE_DETECTED | minor | false | boxes on water ripples below the culvert |
-| IMG_0785.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED | minor | correct | no trash visible in the frame |
+| IMG_0785.jpg | 0 | 0.000 | 0.0000 | NO_WASTE_DETECTED |  | correct | no trash visible in the frame |
 | IMG_0786.jpg | 2 | 0.648 | 0.0014 | POSSIBLE_WASTE_DETECTED | minor | uncertain | boxes on floating clumps that may be vegetation or plastic film |
 | IMG_0787.jpg | 2 | 0.652 | 0.0195 | POSSIBLE_WASTE_DETECTED | minor | correct | boxes on floating debris clumps in the water |
 | IMG_0788.jpg | 1 | 0.341 | 0.0020 | POSSIBLE_WASTE_DETECTED | minor | false | single box on a floating leaf |
@@ -119,7 +119,7 @@ Source: `reports/batch_test/waste/summary.csv`
 
 ### Labelling observations
 
-- 7 photo(s) report no detections yet still carry a severity band: `IMG_0769.jpg`, `IMG_0771.jpg`, `IMG_0772.jpg`, `IMG_0773.jpg`, `IMG_0774.jpg`, `IMG_0779.jpg`, `IMG_0785.jpg`. `severity.py` bands the coverage ratio, and a coverage of zero falls in the lowest band, so `minor` here means *nothing was found*. A UI that renders it will report a clean canal as a minor problem.
+- None.
 
 ## Next step
 

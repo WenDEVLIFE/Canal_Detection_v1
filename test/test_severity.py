@@ -78,10 +78,14 @@ def test_moderate_severe_boundary_is_inconclusive():
 # RANGE EXTREMES
 # ============================================================
 
-def test_zero_ratio_is_minor():
+def test_zero_ratio_has_no_severity():
+    """Nothing detected is not a minor defect — it is the absence of a finding."""
+
     result = classify_severity(0.0)
 
-    assert result["severity"] == "minor"
+    assert result["severity"] is None
+
+    assert result["reason"] == "no_coverage"
 
     assert result["lower_bound"] == 0.0
 

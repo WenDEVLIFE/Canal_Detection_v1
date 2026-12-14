@@ -220,6 +220,38 @@ def test_severity_still_attaches_to_resolved_damage(engine):
     assert result["severity_detail"] is not None
 
 
+def test_no_detections_means_no_severity_even_with_coverage(engine):
+    """Coverage can disagree with the detection list; the detections win.
+
+    Without this guard a frame with nothing in it still carried ``minor``, and a UI
+    rendering severity unconditionally called a clean canal a minor problem.
+    """
+
+    result = engine.assess(
+        mode="waste",
+        detections=[],
+        coverage={"total_coverage_ratio": 0.5},
+    )
+
+    assert result["total_detections"] == 0
+
+    assert result["severity"] is None
+
+    assert result["severity_detail"] is None
+
+
+def test_zero_coverage_on_a_resolved_detection_still_reports_no_severity(engine):
+    """A detection whose mask covers nothing has nothing to grade either."""
+
+    result = engine.assess(
+        mode="damage",
+        detections=[damage_detection("damage_0")],
+        coverage={"total_coverage_ratio": 0.0},
+    )
+
+    assert result["severity"] is None
+
+
 # ============================================================
 # 8. COMBINED STATUS HONOURS UNVERIFIED DAMAGE
 # ============================================================

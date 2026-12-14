@@ -840,6 +840,13 @@ class ConditionAssessment:
 
                 severity_detail = None
 
+        # A frame with no detections has nothing to grade. classify_severity already
+        # declines a zero ratio, but coverage can disagree with the detection list, and
+        # the detection list is the authority on whether anything was found.
+        if result.get("total_detections") == 0:
+
+            severity_detail = None
+
         result["severity"] = (
             severity_detail["severity"]
             if severity_detail is not None

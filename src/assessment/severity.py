@@ -121,12 +121,31 @@ def classify_severity(coverage_ratio):
         ``coverage_ratio``, the clamped ``lower_bound`` and ``upper_bound``
         of the uncertainty interval, and the ``margin`` used.
 
+        ``severity`` is ``None`` when the ratio is exactly zero, because nothing
+        was detected and there is no extent to grade. ``reason`` is
+        ``"no_coverage"`` in that case and absent otherwise.
+
     Raises:
         ValueError: If the ratio is not finite, is negative, or exceeds 1.0
             by more than 1e-9.
     """
 
     ratio = validate_coverage_ratio(coverage_ratio)
+
+    if ratio == 0.0:
+
+        # Nothing was detected, so there is no defect whose extent could be graded.
+        # Banding zero into ``minor`` made a clean frame read as a minor problem, which
+        # is how a report ends up calling a clean canal damaged. No detection is not an
+        # absent finding to be graded - it is the absence of a finding.
+        return {
+            "severity": None,
+            "reason": "no_coverage",
+            "coverage_ratio": 0.0,
+            "lower_bound": 0.0,
+            "upper_bound": COVERAGE_MARGIN,
+            "margin": COVERAGE_MARGIN,
+        }
 
     lower_bound = max(0.0, ratio - COVERAGE_MARGIN)
 
