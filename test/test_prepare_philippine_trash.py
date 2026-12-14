@@ -1,0 +1,207 @@
+"""Tests for the TIP *Merged Trash* -> 8-class YOLO converter."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from src.preprocessing import prepare_philippine_trash as ppt
+
+RAW_EXPORT = ppt.DEFAULT_RAW
+PROCESSED = ppt.DEFAULT_OUTPUT
+
+
+# ============================================================
+# CLASS REMAP
+# ============================================================
+
+
+def test_class_remap_covers_every_source_id():
+    assert set(ppt.CLASS_REMAP) == set(range(len(ppt.SOURCE_NAMES)))
+
+
+def test_class_remap_folds_duplicate_tetra_classes_into_one():
+    assert ppt.CLASS_REMAP[7] == ppt.CLASS_REMAP[8] == 7
+    assert ppt.OUTPUT_NAMES[7] == "tetra_pak"
+
+
+def test_output_has_eight_classes_not_nine():
+    assert len(ppt.SOURCE_NAMES) == 9
+    assert len(ppt.OUTPUT_NAMES) == 8
+    assert len(set(ppt.OUTPUT_NAMES)) == 8
+
+
+def test_class_ids_are_contiguous():
+    assert sorted(set(ppt.CLASS_REMAP.values())) == list(range(8))
+
+
+# ============================================================
+# LABEL REWRITING
+# ============================================================
+
+
+def write_label(path: Path, rows: list[str]) -> Path:
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_remap_rewrites_tetra_pak_id_to_merged_id(tmp_path):
+    label = write_label(tmp_path / "a.txt", ["8 0.5 0.5 0.1 0.2", "7 0.25 0.25 0.3 0.3"])
+    lines, source_counts, output_counts = ppt.remap_label_rows(label)
+
+    assert [line.split()[0] for line in lines] == ["7", "7"]
+    assert source_counts == {8: 1, 7: 1}
+    assert output_counts == {7: 2}
+
+
+def test_remap_preserves_coordinates_to_six_places(tmp_path):
+    label = write_label(tmp_path / "a.txt", ["3 0.123456789 0.987654321 0.5 0.25"])
+    lines, _, _ = ppt.remap_label_rows(label)
+    assert lines == ["3 0.123457 0.987654 0.500000 0.250000"]
+
+
+def test_remap_leaves_low_class_ids_untouched(tmp_path):
+    label = write_label(tmp_path / "a.txt", ["0 0.1 0.1 0.1 0.1", "4 0.6 0.6 0.2 0.2"])
+    lines, _, _ = ppt.remap_label_rows(label)
+    assert [line.split()[0] for line in lines] == ["0", "4"]
+
+
+def test_remap_skips_blank_lines(tmp_path):
+    label = tmp_path / "a.txt"
+    label.write_text("0 0.5 0.5 0.2 0.2\n\n\n", encoding="utf-8")
+    lines, _, _ = ppt.remap_label_rows(label)
+    assert len(lines) == 1
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "0 0.5 0.5 0.2",  # only 4 fields
+        "0 0.5 0.5 0.2 0.2 0.9",  # 6 fields
+        "9 0.5 0.5 0.2 0.2",  # class id out of range
+        "-1 0.5 0.5 0.2 0.2",  # negative class id
+        "0 1.5 0.5 0.2 0.2",  # centre x > 1
+        "0 0.5 -0.1 0.2 0.2",  # centre y < 0
+        "0 0.5 0.5 0.0 0.2",  # zero width
+        "0 0.5 0.5 0.2 1.5",  # height > 1
+        "0 abc 0.5 0.2 0.2",  # non-numeric
+    ],
+)
+def test_remap_rejects_bad_rows(tmp_path, row):
+    label = write_label(tmp_path / "a.txt", [row])
+    with pytest.raises(ppt.ConversionError):
+        ppt.remap_label_rows(label)
+
+
+# ============================================================
+# SPLIT COLLECTION
+# ============================================================
+
+
+def test_remap_pins_the_full_class_table(tmp_path):
+    """Every source id must land on exactly one output id: a swap is silent otherwise."""
+    rows = [f"{source} 0.5 0.5 0.2 0.2" for source in range(9)]
+    label = write_label(tmp_path / "all.txt", rows)
+    lines, _, output_counts = ppt.remap_label_rows(label)
+    assert [int(line.split()[0]) for line in lines] == [0, 1, 2, 3, 4, 5, 6, 7, 7]
+    assert output_counts == {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 2}
+
+
+def test_remap_rejects_a_box_that_rounds_to_zero(tmp_path):
+    label = write_label(tmp_path / "a.txt", ["0 0.5 0.5 0.0000001 0.2"])
+    with pytest.raises(ppt.ConversionError, match="degenerate"):
+        ppt.remap_label_rows(label)
+
+
+def test_remap_output_is_readable_by_this_module(tmp_path):
+    """The written label must survive a re-read; otherwise a re-run rejects it."""
+    label = write_label(tmp_path / "a.txt", ["0 0.5 0.5 0.2 0.2"])
+    lines, _, _ = ppt.remap_label_rows(label)
+    again = write_label(tmp_path / "b.txt", lines)
+    assert ppt.remap_label_rows(again)[0] == lines
+
+
+def write_source_yaml(raw: Path, names: list[str], nc: int | None = None) -> Path:
+    payload = {"nc": len(names) if nc is None else nc, "names": names}
+    (raw / "data.yaml").write_text(yaml.safe_dump(payload), encoding="utf-8")
+    return raw / "data.yaml"
+
+
+def build_fake_export(root: Path, boxes: dict[str, list[str]], with_yaml: bool = True) -> Path:
+    """Create a minimal Roboflow-shaped export.
+
+    Every split folder is always created (empty ones included), so a test can
+    populate only the split it cares about. ``boxes`` maps split -> label rows
+    for a single ``<split>_frame`` image. The export's own ``data.yaml`` is
+    written too, because the converter validates it before converting anything.
+    """
+    from PIL import Image
+
+    for split in ("train", "valid", "test"):
+        (root / split / "images").mkdir(parents=True, exist_ok=True)
+        (root / split / "labels").mkdir(parents=True, exist_ok=True)
+        rows = boxes.get(split)
+        if rows is None:
+            continue
+        name = f"{split}_frame"
+        Image.new("RGB", (640, 640), (90, 90, 90)).save(root / split / "images" / f"{name}.jpg")
+        write_label(root / split / "labels" / f"{name}.txt", rows)
+    if with_yaml:
+        write_source_yaml(root, ppt.SOURCE_NAMES)
+    return root
+
+
+def test_read_source_names_rejects_a_dict_keyed_from_one(tmp_path):
+    """Keys 1..9 with the right order must not pass: the label ids are 0..8."""
+    raw = build_fake_export(tmp_path / "raw", {})
+    payload = {"nc": 9, "names": {index + 1: name for index, name in enumerate(ppt.SOURCE_NAMES)}}
+    (raw / "data.yaml").write_text(yaml.safe_dump(payload), encoding="utf-8")
+    with pytest.raises(ppt.ConversionError, match="keys must be exactly"):
+        ppt.read_source_names(raw)
+
+
+def test_read_source_names_accepts_the_declared_order(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {})
+    write_source_yaml(raw, ppt.SOURCE_NAMES)
+    assert ppt.read_source_names(raw) == ppt.SOURCE_NAMES
+
+
+def test_read_source_names_rejects_a_reordered_export(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {})
+    reordered = list(reversed(ppt.SOURCE_NAMES))
+    write_source_yaml(raw, reordered)
+    with pytest.raises(ppt.ConversionError, match="do not match SOURCE_NAMES"):
+        ppt.read_source_names(raw)
+
+
+def test_read_source_names_rejects_a_renamed_class(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {})
+    renamed = list(ppt.SOURCE_NAMES)
+    renamed[0] = "Cardboard box"
+    write_source_yaml(raw, renamed)
+    with pytest.raises(ppt.ConversionError, match="do not match SOURCE_NAMES"):
+        ppt.read_source_names(raw)
+
+
+def test_read_source_names_rejects_a_mismatched_nc(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {})
+    write_source_yaml(raw, ppt.SOURCE_NAMES, nc=10)
+    with pytest.raises(ppt.ConversionError, match="nc=10"):
+        ppt.read_source_names(raw)
+
+
+def test_read_source_names_accepts_a_dict_of_names(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {})
+    payload = {"nc": len(ppt.SOURCE_NAMES), "names": dict(enumerate(ppt.SOURCE_NAMES))}
+    (raw / "data.yaml").write_text(yaml.safe_dump(payload), encoding="utf-8")
+    assert ppt.read_source_names(raw) == ppt.SOURCE_NAMES
+
+
+def test_read_source_names_requires_the_yaml(tmp_path):
+    raw = build_fake_export(tmp_path / "raw", {}, with_yaml=False)
+    with pytest.raises(ppt.ConversionError, match="missing export config"):
+        ppt.read_source_names(raw)
+
+
