@@ -5,8 +5,11 @@
 |---|---|---|---|
 | DamSegment | https://data.mendeley.com/datasets/z5z6gtt5t4/1 | Cracks and concrete spalling | `datasets/raw/damsegment/` |
 | Banjarmasin Floating Waste | https://data.mendeley.com/datasets/j26w4m645z/2 | Floating garbage and aquatic vegetation | `datasets/raw/banjarmasin/` |
+| TIP Merged Trash | https://universe.roboflow.com/technological-institute-of-the-philippines/merged-trash/dataset/1 | Land litter composition, not canal detection | `datasets/raw/philippine_trash/` |
 
-Both archives have been downloaded and initially inspected according to the developer's progress checklist. This documentation does not independently verify their contents. Record publisher, version, DOI, license, attribution, archive checksum, annotation format, original counts and source grouping before preparing either dataset. Public availability does not imply unrestricted redistribution or commercial use.
+*Merged Trash* is **not** a canal dataset. Its 712 images are dry pavement and road scenes after a cleanup event. Median box sides span 18-74 px per class: `face_mask` (18 px) and `metal` (30 px) sit mostly below the ~48 px line under which a crop stops being usable, while `paper_bag` (74 px) and `tetra_pak` (72 px) hold up. So it cannot train or fine-tune the floater detector, and most of its classes cannot supply stage-2 classifier crops. See `datasets/processed/philippine_trash/conversion_report.md` after running `python -m src.preprocessing.prepare_philippine_trash --force` (add `--path-style windows` if Ultralytics runs outside WSL).
+
+All three archives have been downloaded and initially inspected according to the developer's progress checklist. This documentation does not independently verify their contents. Record publisher, version, DOI, license, attribution, archive checksum, annotation format, original counts and source grouping before preparing a dataset. Public availability does not imply unrestricted redistribution or commercial use.
 
 ## Label policy
 Provisional target concepts are crack/spalling and garbage/vegetation. Do not assume these are exact source class names or IDs. Inspect original metadata and annotations, then create an explicit source-to-training mapping. Never invent labels for broken walls, sediment or obstruction severity. Normal water is not a defect. A clean negative image may have an empty label file; missing annotations are not automatically valid negatives.

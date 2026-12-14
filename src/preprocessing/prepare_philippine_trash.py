@@ -1,29 +1,49 @@
-"""Parse a Roboflow YOLO export and remap its duplicate classes.
+"""Materialise the TIP *Merged Trash* export as an 8-class YOLO dataset.
 
-The TIP *Merged Trash* export ships **nine** class names for **eight** real
-objects. ``Tetra Pak`` (id 7) and ``Tetra-Pak`` (id 8) are the same object,
-labelled differently by the two source datasets the project was built from.
-Training on the raw export teaches the model a distinction that does not exist,
-so id 7 is folded into id 8 and the output carries ``nc: 8``.
+The Roboflow export ships **nine** class names for **eight** real objects:
 
-The class names are read from the export's own ``data.yaml`` and compared with
-:data:`SOURCE_NAMES`, so a reordered re-export fails loudly instead of remapping
-every box to the wrong class. Every label line is checked for field count, class
-range and geometry, and coordinates are normalised to six decimal places.
+- id 7 ``Tetra Pak`` - 137 boxes over 47 images, all of them crowded scenes
+- id 8 ``Tetra-Pak`` - 350 boxes over 350 images, all of them single-object photos
 
-This commit adds the destination guards. ``--force`` may only remove
-entries this converter created, inside a directory that carries its
-provenance signature, so a mistyped ``--output`` cannot delete a sibling
-dataset or the repository.
+Two source datasets spelled the same object differently. Training on the raw
+export teaches the model a distinction that does not exist, so id 7 is folded
+into ``Tetra-Pak`` and the output carries ``nc: 8``.
+
+This converter only rewrites class ids and re-lays-out the tree; image bytes are
+copied verbatim, never re-encoded. Raw archives stay read-only. It needs only
+the standard library, Pillow and PyYAML - no Ultralytics and no NumPy - so it
+runs before the training dependencies are installed.
+
+The export is **augmented, not raw**: its own ``README.roboflow.txt`` records a
+stretch resize to 640x640 plus random rotation, shear, brightness, Gaussian blur
+and salt-and-pepper noise, producing up to two versions of each source photo.
+The report groups those variants by their ``.rf.<hash>`` suffix and checks that
+no source photo straddles two splits.
+
+Output goes to ``datasets/processed/philippine_trash/``. A run builds the complete
+dataset in a sibling staging directory and swaps the two by renaming them, so the
+previous dataset is only removed after the new one is in place, and a failed swap
+renames the previous one back. A staging directory that still holds data is kept
+and reported rather than deleted.
+
+    python -m src.preprocessing.prepare_philippine_trash --check --force
+    python -m src.preprocessing.prepare_philippine_trash --force
+
+Both commands are safe to repeat: ``--check`` writes nothing, and ``--force``
+replaces only a directory that carries this converter's provenance signature.
 """
 
 from __future__ import annotations
+
+import argparse
 import csv
 import hashlib
 import logging
 import os
 import re
 import shutil
+import sys
+import tempfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +56,12 @@ LOGGER = logging.getLogger("prepare_philippine_trash")
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RAW = ROOT / "datasets" / "raw" / "philippine_trash" / "Merged Trash.v1-mergedtrash.yolov8"
 DEFAULT_OUTPUT = ROOT / "datasets" / "processed" / "philippine_trash"
+
+SPLITS = ("train", "valid", "test")
+#: Source split folder -> output split folder. The split membership is copied
+#: unchanged so any grouping Roboflow already applied is preserved; only the
+#: folder name ``valid`` is renamed to ``val``, the key Ultralytics expects.
+SPLIT_MAP = {"train": "train", "valid": "val", "test": "test"}
 
 #: Source class names, in the order the export's ``data.yaml`` declares them.
 #: This table is NOT trusted: ``read_source_names`` reads the export's own
@@ -78,6 +104,18 @@ CLASS_REMAP = {
     7: 7,  # Tetra Pak        -> tetra_pak   (merged)
     8: 7,  # Tetra-Pak        -> tetra_pak   (merged)
 }
+
+MANIFEST_FIELDS = [
+    "filename",
+    "split",
+    "source_split",
+    "width",
+    "height",
+    "sha256",
+    "box_count",
+    "source_classes",
+    "output_classes",
+]
 
 #: Roboflow marks every exported file ``<original>.<ext>.rf.<hash>.<ext>``. The
 #: prefix identifies the one source photo a set of augmented variants came from.
@@ -207,12 +245,6 @@ def _box_sides(lines: list[str], width: int, height: int) -> list[float]:
     return sides
 
 
-SPLITS = ("train", "valid", "test")
-#: Source split folder -> output split folder. The split membership is copied
-#: unchanged so any grouping Roboflow already applied is preserved; only the
-#: folder name ``valid`` is renamed to ``val``, the key Ultralytics expects.
-SPLIT_MAP = {"train": "train", "valid": "val", "test": "test"}
-
 def _index_by_stem(paths, source_split: str, kind: str) -> dict[str, Path]:
     """Index files by stem, failing on a collision instead of silently keeping one."""
     indexed: dict[str, Path] = {}
@@ -316,19 +348,131 @@ def collect_samples(raw_root: Path) -> list[Sample]:
     return samples
 
 
-DEFAULT_OUTPUT = ROOT / "datasets" / "processed" / "philippine_trash"
+#: Everything this converter creates inside the output root. Nothing else may be
+#: removed, so a misplaced ``--output`` cannot take unrelated files with it.
+OWNED_ENTRIES = ("images", "labels", "data.yaml", "manifest.csv", "conversion_report.md")
 
-MANIFEST_FIELDS = [
-    "filename",
-    "split",
-    "source_split",
-    "width",
-    "height",
-    "sha256",
-    "box_count",
-    "source_classes",
-    "output_classes",
-]
+#: First heading of the generated report. Used as the provenance signature of a
+#: directory this converter produced, so a replace cannot delete a sibling
+#: dataset that merely happens to use the same ``images/`` + ``labels/`` layout
+#: (``datasets/processed/waste_iwhr`` matches every name in OWNED_ENTRIES).
+REPORT_TITLE = "# TIP Merged Trash → 8-class YOLO conversion"
+
+
+def provenance_signals(output_root: Path) -> set[str]:
+    """Return which of this converter's ownership marks ``output_root`` carries.
+
+    A complete run leaves both: the report's exact title and ``data.yaml``
+    declaring exactly our eight class names. Sharing entry *names* is not a
+    signal - ``datasets/processed/waste_iwhr`` matches every name in
+    OWNED_ENTRIES and harbours neither.
+    """
+    signals: set[str] = set()
+    try:
+        report = (output_root / "conversion_report.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        report = ""
+    if report.lstrip().startswith(REPORT_TITLE):
+        signals.add("title")
+
+    try:
+        declared = yaml.safe_load((output_root / "data.yaml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        declared = None
+    names = declared.get("names") if isinstance(declared, dict) else None
+    if isinstance(names, dict) and sorted(names) == list(range(len(names))):
+        names = [names[index] for index in range(len(names))]
+    if names == OUTPUT_NAMES:
+        signals.add("names")
+    return signals
+
+
+def has_provenance(output_root: Path) -> bool:
+    """Return True only for an output produced by a complete run of this converter."""
+    return provenance_signals(output_root) == {"title", "names"}
+
+
+def validate_output(output_root: Path, raw_root: Path) -> None:
+    """Raise unless ``output_root`` is a safe destination. Never mutates anything."""
+    resolved_output = output_root.resolve()
+    resolved_raw = raw_root.resolve()
+
+    if resolved_output == resolved_raw or resolved_raw in resolved_output.parents:
+        raise ConversionError(
+            f"refusing to write inside the read-only export: output {resolved_output} "
+            f"is {resolved_raw} or below it"
+        )
+    if resolved_output in resolved_raw.parents:
+        raise ConversionError(
+            f"refusing to replace a directory that contains the read-only export: output "
+            f"{resolved_output} is an ancestor of {resolved_raw}, so a replace would delete it"
+        )
+    if output_root.exists() and not output_root.is_dir():
+        raise ConversionError(f"output path exists and is not a directory: {output_root}")
+    if not output_root.is_dir():
+        # The destination does not exist yet; the nearest existing ancestor must
+        # be a directory or every later mkdir fails after the guards said yes.
+        ancestor = output_root.parent
+        while not ancestor.exists() and ancestor != ancestor.parent:
+            ancestor = ancestor.parent
+        if ancestor.exists() and not ancestor.is_dir():
+            raise ConversionError(f"cannot create the output directory: {ancestor} is not a directory")
+        return
+
+    foreign = sorted(entry.name for entry in output_root.iterdir() if entry.name not in OWNED_ENTRIES)
+    if foreign:
+        raise ConversionError(
+            f"refusing to use {output_root} as an output directory: it also contains "
+            f"{len(foreign)} entr{'y' if len(foreign) == 1 else 'ies'} this converter does not own "
+            f"({', '.join(foreign[:5])}{', ...' if len(foreign) > 5 else ''}). "
+            "Pick an empty directory or one produced by a previous run."
+        )
+    if not any((output_root / name).exists() for name in OWNED_ENTRIES):
+        return
+    signals = provenance_signals(output_root)
+    if not signals:
+        raise ConversionError(
+            f"refusing to replace {output_root}: it holds entries named like this converter's "
+            "output but carries no provenance signature (report title and class names do not "
+            "match). It may belong to another dataset. Delete it yourself if it is stale."
+        )
+    if signals != {"title", "names"}:
+        # Exactly one signal means a run of ours was interrupted before it wrote
+        # both files. A *contradicting* file is different: a report that exists
+        # but belongs to someone else must never be treated as our own residue.
+        missing = {"title", "names"} - signals
+        for name_of, filename in (
+            ("title", "conversion_report.md"),
+            ("names", "data.yaml"),
+        ):
+            if name_of in missing and (output_root / filename).exists():
+                raise ConversionError(
+                    f"refusing to replace {output_root}: {filename} exists but does not belong "
+                    "to this converter. It may be another dataset's output."
+                )
+        LOGGER.warning("%s looks like an interrupted run of this converter; it will be replaced", output_root)
+
+
+def probe_writable(output_root: Path) -> None:
+    """Raise unless a run could actually create and then replace the dataset.
+
+    Two targets matter: the nearest existing ancestor, where the staged copy is
+    created, and the output root itself when it already exists, whose entries are
+    what a replace must delete. Checking only the first let ``--check`` pass and
+    the real run die on a read-only output root.
+    """
+    ancestor = output_root.parent
+    while not ancestor.exists() and ancestor != ancestor.parent:
+        ancestor = ancestor.parent
+    if ancestor.exists() and not ancestor.is_dir():
+        raise ConversionError(f"cannot create the output directory: {ancestor} is not a directory")
+    targets = [ancestor]
+    if output_root.is_dir():
+        targets.append(output_root)
+    for target in targets:
+        if not os.access(target, os.W_OK | os.X_OK):
+            raise ConversionError(f"cannot write to {target}")
+
 
 def write_tree(samples: list[Sample], output_root: Path) -> None:
     """Copy images verbatim and write the rewritten label files."""
@@ -629,106 +773,135 @@ def write_report(
     (output_root / "conversion_report.md").write_text("\n".join(lines), encoding="utf-8")
 
 
-#: Everything this converter creates inside the output root. Nothing else may be
-#: removed, so a misplaced ``--output`` cannot take unrelated files with it.
-OWNED_ENTRIES = ("images", "labels", "data.yaml", "manifest.csv", "conversion_report.md")
+def summarise(samples: list[Sample]) -> str:
+    """Return a short console summary of the conversion."""
+    per_split = Counter(sample.split for sample in samples)
+    per_class: Counter[int] = Counter()
+    for sample in samples:
+        per_class.update(sample.output_classes)
+    rows = [f"  {split:<8}{per_split.get(split, 0):>6} images" for split in SPLIT_MAP.values()]
+    rows.append("")
+    rows.append(f"  {'class':<18}{'boxes':>7}")
+    for index, name in enumerate(OUTPUT_NAMES):
+        rows.append(f"  {name:<18}{per_class[index]:>7}")
+    rows.append(f"  {'TOTAL':<18}{sum(per_class.values()):>7}")
+    return "\n".join(rows)
 
-#: First heading of the generated report. Used as the provenance signature of a
-#: directory this converter produced, so a replace cannot delete a sibling
-#: dataset that merely happens to use the same ``images/`` + ``labels/`` layout
-#: (``datasets/processed/waste_iwhr`` matches every name in OWNED_ENTRIES).
-REPORT_TITLE = "# TIP Merged Trash → 8-class YOLO conversion"
 
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--raw", type=Path, default=DEFAULT_RAW, help="Roboflow export directory")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="destination directory")
+    parser.add_argument("--check", action="store_true", help="validate, then verify write safety without writing")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="replace a previous run's output (only entries this converter owns, only in a directory it produced)",
+    )
+    parser.add_argument(
+        "--path-style",
+        choices=("wsl", "windows"),
+        default="wsl",
+        help="notation for the absolute `path` in data.yaml (default: wsl, matching the other datasets)",
+    )
+    parser.add_argument("--verbose", action="store_true", help="log every warning")
+    args = parser.parse_args(argv)
 
-def has_provenance(output_root: Path) -> bool:
-    """Return True when ``output_root`` was produced by this converter.
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
 
-    Two independent signals must agree: the generated report carries our exact
-    title, and ``data.yaml`` declares exactly our eight class names. Sharing
-    entry *names* is not enough.
-    """
+    if not args.raw.is_dir():
+        LOGGER.error("raw export not found: %s", args.raw)
+        return 2
+
     try:
-        report = (output_root / "conversion_report.md").read_text(encoding="utf-8")
-        declared = yaml.safe_load((output_root / "data.yaml").read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return False
-    if not report.lstrip().startswith(REPORT_TITLE):
-        return False
-    names = declared.get("names") if isinstance(declared, dict) else None
-    if isinstance(names, dict):
-        names = [names[index] for index in sorted(names)]
-    return names == OUTPUT_NAMES
+        samples = collect_samples(args.raw)
+    except ConversionError as exc:
+        LOGGER.error("conversion aborted: %s", exc)
+        return 1
+
+    if not samples:
+        LOGGER.error("no samples found under %s", args.raw)
+        return 1
+
+    print(summarise(samples))
+
+    if args.check:
+        # Report exactly what a real run would find: the same destination guards,
+        # plus the writability probe the real run needs to stage its output.
+        try:
+            validate_output(args.output, args.raw)
+            if args.output.is_dir() and not args.force and any(
+                (args.output / name).exists() for name in OWNED_ENTRIES
+            ):
+                raise ConversionError(f"output directory already holds a dataset: {args.output} (pass --force to replace it)")
+            probe_writable(args.output)
+        except ConversionError as exc:
+            LOGGER.error("a real run would be refused: %s", exc)
+            return 1
+        print("\n--check: nothing written; a real run would be accepted")
+        return 0
+
+    # Build a complete replacement beside the destination, then swap the two
+    # directories with renames. The old dataset is never deleted until the new one
+    # is in place, and if the swap fails the old one is renamed back, so no
+    # interrupt can trade a good dataset for a partial one.
+    staging: Path | None = None
+    previous: Path | None = None
+    try:
+        validate_output(args.output, args.raw)
+        if args.output.is_dir() and not args.force and any(
+            (args.output / name).exists() for name in OWNED_ENTRIES
+        ):
+            raise ConversionError(f"output directory already holds a dataset: {args.output} (pass --force to replace it)")
+        probe_writable(args.output)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix=f".{args.output.name}.staging-", dir=args.output.parent))
+
+        write_tree(samples, staging)
+        write_data_yaml(staging, args.path_style, target_root=args.output)
+        write_manifest(samples, staging)
+        write_report(samples, staging, args.raw, target_root=args.output)
+
+        written = sum(1 for path in (staging / "images").rglob("*") if path.is_file())
+        if written != len(samples):
+            raise ConversionError(f"staged {written} of {len(samples)} images; nothing was replaced")
+
+        if args.output.exists():
+            previous = args.output.with_name(f".{args.output.name}.previous-{staging.name[-8:]}")
+            args.output.rename(previous)
+        try:
+            staging.rename(args.output)
+        except OSError:
+            # Put the known-good dataset back before reporting the failure.
+            if previous is not None and previous.exists():
+                previous.rename(args.output)
+                previous = None
+            raise
+        staging = None
+        if previous is not None:
+            shutil.rmtree(previous, ignore_errors=True)
+            previous = None
+    except ConversionError as exc:
+        LOGGER.error("%s", exc)
+        return 1
+    except OSError as exc:
+        LOGGER.error("write failed: %s: %s", type(exc).__name__, exc)
+        return 1
+    finally:
+        # Only discard a staging tree that is empty. A non-empty one may be the
+        # only complete copy left, so it is kept and named for recovery.
+        if staging is not None and staging.exists():
+            if any(staging.iterdir()):
+                LOGGER.error("kept the staged copy for recovery: %s", staging)
+            else:
+                shutil.rmtree(staging, ignore_errors=True)
+
+    print(f"\nwrote {len(samples)} images -> {args.output}")
+    return 0
 
 
-def validate_output(output_root: Path, raw_root: Path) -> None:
-    """Raise unless ``output_root`` is a safe destination. Never mutates anything."""
-    resolved_output = output_root.resolve()
-    resolved_raw = raw_root.resolve()
-
-    if resolved_output == resolved_raw or resolved_raw in resolved_output.parents:
-        raise ConversionError(
-            f"refusing to write inside the read-only export: output {resolved_output} "
-            f"is {resolved_raw} or below it"
-        )
-    if resolved_output in resolved_raw.parents:
-        raise ConversionError(
-            f"refusing to replace a directory that contains the read-only export: output "
-            f"{resolved_output} is an ancestor of {resolved_raw}, so a replace would delete it"
-        )
-    if output_root.exists() and not output_root.is_dir():
-        raise ConversionError(f"output path exists and is not a directory: {output_root}")
-    if not output_root.is_dir():
-        return
-
-    foreign = sorted(entry.name for entry in output_root.iterdir() if entry.name not in OWNED_ENTRIES)
-    if foreign:
-        raise ConversionError(
-            f"refusing to use {output_root} as an output directory: it also contains "
-            f"{len(foreign)} entr{'y' if len(foreign) == 1 else 'ies'} this converter does not own "
-            f"({', '.join(foreign[:5])}{', ...' if len(foreign) > 5 else ''}). "
-            "Pick an empty directory or one produced by a previous run."
-        )
-    if any((output_root / name).exists() for name in OWNED_ENTRIES) and not has_provenance(output_root):
-        raise ConversionError(
-            f"refusing to replace {output_root}: it holds entries named like this converter's "
-            "output but carries no provenance signature (report title and class names do not "
-            "match). It may belong to another dataset. Delete it yourself if it is stale."
-        )
-
-
-def probe_writable(output_root: Path) -> None:
-    """Raise unless the nearest existing ancestor can be written to.
-
-    The previous dataset is removed only after a complete replacement has been
-    staged beside it, and staging needs the parent. Checking this in ``--check``
-    keeps its verdict equal to what a real run would find.
-    """
-    probe = output_root.parent
-    while not probe.exists() and probe != probe.parent:
-        probe = probe.parent
-    if not os.access(probe, os.W_OK):
-        raise ConversionError(f"cannot create the output directory: {probe} is not writable")
-
-
-def clear_owned(output_root: Path) -> None:
-    """Remove this converter's own entries from ``output_root``.
-
-    Runs only after a complete replacement has been staged, so an interrupt can
-    never trade a good dataset for a partial one.
-    """
-    if not output_root.is_dir():
-        return
-    present = [name for name in OWNED_ENTRIES if (output_root / name).exists()]
-    if not present:
-        return
-    if not has_provenance(output_root):
-        raise ConversionError(f"refusing to remove {output_root}: provenance signature is missing")
-    LOGGER.info("replacing %s in %s", ", ".join(present), output_root)
-    for name in present:
-        target = output_root / name
-        if target.is_dir():
-            shutil.rmtree(target)
-        else:
-            target.unlink()
-
-
+if __name__ == "__main__":
+    sys.exit(main())
