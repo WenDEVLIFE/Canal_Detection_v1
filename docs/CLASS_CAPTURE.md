@@ -17,12 +17,13 @@ Read `docs/WASTE_TAXONOMY.md` first — the class definitions decide what you ar
 
 ```
 datasets/raw/trash_classes/
-  <class>/          bottle/  sachet/  bag/  styrofoam/        keyword-named, never numbered
+  <class>/          bottle/ sachet/ bag/ styrofoam/ can/ vegetation/    keyword-named
   incoming/         unsorted; sorted later
 ```
 
-`<class>` matches the taxonomy ids: `bottle`, `sachet`, `bag`, `styrofoam`, and — if the open
-decisions go that way — `can`, `vegetation`.
+`<class>` matches the taxonomy ids: `bottle`, `sachet`, `bag`, `styrofoam`, `can`,
+`vegetation`. All six are settled classes as of 2026-12-14 — the LGU treats cans as a
+separate stream and workers report plants separately from trash, so both are labelled.
 
 Naming: `<class>_<place>_<yyyymmdd>_<nnn>.jpg`, e.g. `sachet_bankahan_20261220_004.jpg`.
 The place tag is how the train/test split stays honest: sachets photographed at one sari-sari
@@ -82,6 +83,13 @@ in the field, but their current public crops (22–45 px) are not enough, so re-
 
 An empty label file is not enough for the classifier — a negative crop is a crop labelled
 `other_trash`, and it keeps the classifier from forcing every crop into a class.
+
+**A measured warning about `other_trash`.** The classifier pilot showed the reject class only
+rejects things *similar to what it was trained on*: adding unrelated clutter (canal scenes, a
+pipe, a leaf) did not teach it to reject plastic bags and in fact made it more confident about
+them. So shoot `other_trash` crops deliberately, covering the categories your workers will
+actually meet — diapers, food waste, shoelaces, straws, cut grass, wrappers — rather than
+assuming "miscellaneous" generalises.
 
 ## 5. From a photo to a labelled crop
 

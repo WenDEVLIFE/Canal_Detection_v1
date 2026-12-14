@@ -29,11 +29,17 @@ Six proposed. **Only 0–3 are settled** — 4 and 5 are open decisions, marked 
 | 1 | `sachet_wrapper` | single-use sachets, coffee/candy/shampoo foil packs, cup wrappers | **small** |
 | 2 | `plastic_bag` | carrier bags, "plastic labo", grocery bags, torn fragments | medium |
 | 3 | `styrofoam` | foam food containers, cups, packaging, broken foam pieces | medium |
-| 4 | `can_metal` | aluminium/steel cans — **open: decide if the LGU reports it** | medium |
-| 5 | `aquatic_vegetation` | water hyacinth, algae mats, floating plants — **open** | large |
+| 4 | `can_metal` | aluminium/steel cans — **decided: the LGU treats cans differently** | medium |
+| 5 | `aquatic_vegetation` | water hyacinth, algae mats, floating plants — **decided: reported separately** | large |
 
 `other_trash` exists only as a classifier fallback for cropped objects that fit none of the
 above. It is never a detector class and never a reported category.
+
+### Both open questions are answered
+
+Settled 2026-12-14: the LGU does something different with cans (they go to a separate
+stream), and workers do report plants separately from trash (clearing is not collecting).
+So the taxonomy is **six reported classes plus `other_trash`**.
 
 ### Why `aquatic_vegetation` is on the list at all
 
@@ -42,8 +48,15 @@ The IWHR and Banjarmasin detectors lump floating plants together with trash unde
 cleared, trash is collected. Without this class the composition table counts plants as
 garbage.
 
-**Decision needed:** if your workers never report vegetation separately, drop id 5. Do not
-label a class nobody acts on.
+### `other_trash` is not a dumping ground
+
+A measured finding from the classifier pilot: the `other` class only rejects classes that
+are *similar to what it was trained on*. Adding unrelated clutter (canal scenes, a pipe, a
+leaf) did not teach rejection of plastic bags — it made the model more confident about them.
+
+So every non-target category you can name belongs in `other_trash` explicitly: shoelaces,
+diapers, food waste, tetra-pak cartons if they are not a reported class, and so on. What is
+not represented will be force-fitted into a reported class with high confidence.
 
 ## Inclusion rules — the ones that actually come up
 
@@ -74,6 +87,19 @@ label a class nobody acts on.
 - **Exclude:** sachets (id 1) and woven/rice sacks, which are a different material.
 - **Edge case:** a bag full of other trash is still one `plastic_bag` at detection scale. Do
   not label its contents unless they are separately visible.
+
+### `can_metal` (id 4)
+- **Include:** beverage cans, tin cans, whole, crushed or rusty. Aluminium and steel together.
+- **Exclude:** can *lids* torn off and floating alone at this scale, and aerosol cans, which
+  are a hazard category of their own and should not be lumped in silently.
+- **Edge case:** a can half-filled with mud is still `can_metal` — the object is the container.
+
+### `aquatic_vegetation` (id 5)
+- **Include:** water hyacinth, algae mats, duckweed, floating plant clumps, cut grass in water.
+- **Exclude:** a single floating leaf. Vegetation here means biomass that has to be cleared as
+  a mat or clump, not leaf litter.
+- **Edge case:** vegetation tangled around a bottle — label the vegetation in the bucket and
+  the bottle separately if both are visible, because the two actions differ.
 
 ## The bias you must not hide
 
